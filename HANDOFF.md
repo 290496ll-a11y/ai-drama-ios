@@ -42,8 +42,17 @@ App 本体（全部页面 + 自绘播放器）已写完，在 CI 上**编译通�
 - 在 Windows 上交叉编译 iOS 核心是死路（ring 的构建脚本硬依赖 xcrun），只能在 CI 或 Mac 上编。
 - 没有验证过的东西不要当事实记：这份说明里标了"未知 / 未验证"的，都是真没验过。
 
-## 协作注意
+## 协作注意（这里出过事，务必看）
 
-2026-11-29 晚上曾有两个会话同时往这个仓库写代码，互相把对方写到一半的文件提交了上去，还把编译不过的中间态推到了 `main`。**同一个工作目录，同一时间只让一个会话动这个仓库**；动手前先 `git log --oneline -5` 看看有没有别人刚提交的东西。
+2026-11-29 晚上有两个会话同时往这个仓库写代码。经过如下：
 
-远端还留着 `ui/b-screens`、`ui/c-screens` 两条分支（提交号 `602e8fe` / `b22170b`），是另一个会话派子代理在本机的两个独立工作树（`C:\Data\Zcodeidrama-ws-b`、`aidrama-ws-c`）里写的**另一套同名页面**（CategoryView / RankView / LibraryView / SearchView / SettingsView / DetailView / PlayerView）。它们和 `main` 上这套文件同名、实现不同，**不能直接合并**；`main` 这套是完整且编译通过的，以它为准。这两条分支没有删，确认不要了可以 `git push origin --delete ui/b-screens ui/c-screens`，再 `git worktree remove` 掉那两个目录。
+1. 另一个会话在旧骨架上做了一版界面，中途把本仓库当时写到一半的文件一起提交并推上了 `main`（提交 `5b14f9c` ~ `23e7d39`，那个状态的 `main` 编译不过）。
+2. 它随后在本机两个独立工作树里派子代理写了**另一套同名页面**，推成 `ui/b-screens`、`ui/c-screens` 两条分支（提交 `602e8fe` / `b22170b`）。
+3. 19:44 它把这两条分支合并进了当时的工作分支。合并时**删掉了本仓库的播放器三件（PlayerModel / PlayerView / DanmakuView）、登录页、设置页、诊断页**，并把分类 / 榜单 / 详情 / 搜索 / 我的换成了它的版本。
+4. 那套合并结果**从未编译过**；本仓库这套（提交 `bcc3b16` 的 `ios/Sources`）当晚经 CI 验证 **App 本体编译通过**。所以随后用两个反向提交（`f501c4b`、`3261100`）恢复了这套，没有改写任何历史。
+
+想对比或换用另一套：它完整保留在那两条分支上，也能直接看合并后的样子，例如
+`git show c35fc3c:ios/Sources/App/PlayerView.swift`，或整套取出来 `git checkout c35fc3c -- ios/Sources`。
+两条分支和本机的两个工作树目录（`C:\Data\Zcode\aidrama-ws-b`、`aidrama-ws-c`）都没有动。
+
+教训：**同一个工作目录，同一时间只让一个会话动这个仓库**；动手前先 `git log --oneline -8` 看看有没有别人刚提交的东西。

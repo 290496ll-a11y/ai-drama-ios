@@ -43,7 +43,7 @@ final class HomeModel: ObservableObject {
     private func load(useCache: Bool) async {
         loadGeneration += 1
         let generation = loadGeneration
-        if useCache, home == nil, let cached: HomeData = api.cached("home", [:]) {
+        if useCache, home == nil, let cached = api.cached("home", [:], as: HomeData.self) {
             apply(cached)
         }
         loading = true

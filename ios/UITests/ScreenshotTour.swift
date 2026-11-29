@@ -62,6 +62,14 @@ final class ScreenshotTour: XCTestCase {
         XCTAssertTrue(element(identifier).waitForExistence(timeout: timeout), "等不到页面 \(identifier)", file: file, line: line)
     }
 
+    /// 播放器控件播放 4 秒后自动隐藏：要点控件之前先把它唤出来
+    private func showPlayerControls() {
+        if !element("button.closePlayer").exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            settle(1.0)
+        }
+    }
+
     private func waitGone(_ identifier: String, timeout: TimeInterval) {
         let target = element(identifier)
         let start = Date()
@@ -104,8 +112,9 @@ final class ScreenshotTour: XCTestCase {
         // 播放器
         tap(element("button.play"))
         waitFor("screen.player", timeout: 10)
-        settle(4)
+        settle(2.5)
         snap("05-player")
+        showPlayerControls()
         tap(element("button.playerSettings"))
         settle(1.2)
         snap("06-player-settings")
@@ -115,6 +124,7 @@ final class ScreenshotTour: XCTestCase {
         settle(1.0)
 
         // 上下滑换集
+        showPlayerControls()
         app.swipeUp()
         settle(0.5)
         snap("07-player-swipe-next")
@@ -123,16 +133,15 @@ final class ScreenshotTour: XCTestCase {
         snap("08-player-episode2")
 
         // 退出播放器
-        if !element("button.closePlayer").exists {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            settle(0.8)
-        }
+        showPlayerControls()
         tap(element("button.closePlayer"), timeout: 5)
-        settle(0.8)
-        // 回到首页根，后面还要从首页进搜索
-        if app.navigationBars.buttons.count > 0 {
-            app.navigationBars.buttons.element(boundBy: 0).tap()
-            settle(0.8)
+        settle(1.2)
+        // 回到首页根，后面还要从首页进搜索（按坐标点，element.tap() 的 AX 滚动动作在这种嵌套层级下会失败并终止走查）
+        let backButton = app.navigationBars.buttons.element(boundBy: 0)
+        if backButton.waitForExistence(timeout: 6) {
+            settle(0.6)
+            backButton.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            settle(1.5)
         }
 
         // 分类

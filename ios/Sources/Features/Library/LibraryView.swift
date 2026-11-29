@@ -1,184 +1,307 @@
 import SwiftUI
 
-// 片库页（底部"我的"）：观看历史 / 收藏 / 预约。
-// 数据来自核心的 history.list / favorites.list / reservations.list（见 CoreAPI 扩展）；
-// 点任意剧集用 NavigationLink(value: Series) 推详情（外层 TabRoot 已注册 destination）。
+private enum LibrarySection: String, CaseIterable {
+    case history, favorites, reservations
+}
 
-@MainActor
-final class LibraryModel: ObservableObject {
-    enum Section: Int, CaseIterable {
-        case history, favorites, reservations
+private enum HistoryFilter: String, CaseIterable {
+    case all, unfinished, finished
 
-        var title: String {
-            switch self {
-            case .history: return "历史"
-            case .favorites: return "收藏"
-            case .reservations: return "预约"
-            }
+    var label: String {
+        switch self {
+        case .all: return "全部"
+        case .unfinished: return "未看完"
+        case .finished: return "已看完"
         }
     }
 
-    @Published private(set) var history: [HistoryEntry] = []
-    @Published private(set) var favorites: [HistoryEntry] = []
+    func matches(_ entry: HistoryEntry) -> Bool {
+        let done = entry.episodeCount > 0 && entry.episodeIndex >= entry.episodeCount
+        switch self {
+        case .all: return true
+        case .unfinished: return !done
+        case .finished: return done
+        }
+    }
+}
+
+@MainActor
+final class LibraryModel: ObservableObject {
+    @Published private(set) var cloudFavorites: [HistoryEntry] = []
+    @Published private(set) var favoritesLoading = false
     @Published private(set) var reservations: [Reservation] = []
-    @Published private(set) var loading = false
+    @Published private(set) var reservationsLoading = false
     @Published private(set) var errorMessage: String?
 
     private let api: CoreAPI
-    private var loaded = false
 
     init(api: CoreAPI) {
         self.api = api
     }
 
-    func loadIfNeeded() async {
-        guard !loaded else { return }
+    func loadIfNeeded(loggedIn: Bool) async {
+        guard loggedIn, cloudFavorites.isEmpty else { return }
         await reload()
     }
 
     func reload() async {
-        loaded = true
-        loading = true
+        favoritesLoading = true
+        reservationsLoading = true
         errorMessage = nil
-        let api = self.api
-
-        let historyTask = Task { try await api.history(limit: 100) }
-        let favoriteTask = Task { try await api.favorites() }
-        // reservations.list 的 online 参数语义核心侧没有写死：true/false 各拉一份按 seriesId 合并，稳妥不漏
-        let onlineTask = Task { try await api.reservations(online: true) }
-        let offlineTask = Task { try await api.reservations(online: false) }
-
-        var failures = 0
-
-        do { history = (try await historyTask.value).items } catch { failures += 1 }
-        do { favorites = (try await favoriteTask.value).items } catch { failures += 1 }
-
-        let online = try? await onlineTask.value
-        let offline = try? await offlineTask.value
-        if online == nil, offline == nil { failures += 1 }
-
-        var seen = Set<String>()
-        var merged: [Reservation] = []
-        for item in (online?.items ?? []) + (offline?.items ?? []) where !seen.contains(item.seriesId) {
-            seen.insert(item.seriesId)
-            merged.append(item)
+        do {
+            let favorites = try await api.favorites()
+            let reserved = try await api.reservations(online: false)
+            cloudFavorites = favorites.items
+            reservations = reserved.items
+        } catch {
+            errorMessage = error.localizedDescription
         }
-        // 已上线的排前面，其余按时间倒序
-        reservations = merged.sorted { ($0.online != $1.online) ? $0.online : ($0.time > $1.time) }
-
-        // 三路全挂才报错（未登录时收藏为空属正常，不当失败）
-        if failures >= 3 {
-            errorMessage = "列表拉取失败，请检查网络后重试"
-        }
-        loading = false
+        favoritesLoading = false
+        reservationsLoading = false
     }
 
-    func removeHistory(_ entry: HistoryEntry) async {
-        history.removeAll { $0.seriesId == entry.seriesId }
-        _ = try? await api.deleteHistory(seriesId: entry.seriesId)
+    func loadReservations(online: Bool) async {
+        reservationsLoading = true
+        if let result = try? await api.reservations(online: online) {
+            reservations = result.items
+        }
+        reservationsLoading = false
     }
 }
 
 struct LibraryView: View {
-    let api: CoreAPI
-
     @EnvironmentObject var app: AppState
     @StateObject private var model: LibraryModel
-    @State private var section: LibraryModel.Section = .history
+    @State private var section: LibrarySection = .history
+    @State private var historyFilter: HistoryFilter = .all
+    @State private var editing = false
+    @State private var selection: Set<String> = []
+    @State private var loginPresented = false
+    @State private var logoutConfirm = false
+    @State private var showOnlineReservations = false
 
     init(api: CoreAPI) {
-        self.api = api
         _model = StateObject(wrappedValue: LibraryModel(api: api))
     }
 
+    private var filteredHistory: [HistoryEntry] {
+        app.history.filter { historyFilter.matches($0) }
+    }
+
+    private var favoriteSeries: [Series] {
+        app.isLoggedIn ? model.cloudFavorites.map(\.asSeries) : app.localFavorites
+    }
+
     var body: some View {
-        GeometryReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    sectionPicker
-                    content(width: proxy.size.width)
-                }
-                .padding(.vertical, 12)
+        ScrollView {
+            VStack(spacing: 22) {
+                profileCard
+                sectionPicker
+                content
             }
-            .refreshable { await model.reload() }
+            .padding(.vertical, 12)
+            .padding(.bottom, 24)
+        }
+        .refreshable {
+            await app.refreshAccount()
+            if app.isLoggedIn { await model.reload() }
         }
         .background(Palette.background)
         .navigationTitle("我的")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Palette.background, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
-        .task { await model.loadIfNeeded() }
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                NavigationLink(value: AppRoute.settings) {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 17, weight: .semibold))
+                }
+                .accessibilityIdentifier("button.settings")
+            }
+        }
+        .sheet(isPresented: $loginPresented) {
+            LoginView(api: app.api)
+        }
+        .confirmationDialog("退出当前账号？", isPresented: $logoutConfirm, titleVisibility: .visible) {
+            Button("退出登录", role: .destructive) {
+                Task {
+                    try? await app.api.logout()
+                    await app.refreshAccount()
+                }
+            }
+        }
+        .task { await model.loadIfNeeded(loggedIn: app.isLoggedIn) }
+        .onChange(of: app.isLoggedIn) { loggedIn in
+            Task { await model.loadIfNeeded(loggedIn: loggedIn) }
+        }
         .accessibilityIdentifier("screen.library")
     }
 
+    // MARK: 账号卡片
+
+    private var profileCard: some View {
+        Button {
+            if app.isLoggedIn {
+                logoutConfirm = true
+            } else {
+                loginPresented = true
+            }
+        } label: {
+            HStack(spacing: 14) {
+                Group {
+                    if let avatar = app.me.profile?.avatar, !avatar.isEmpty {
+                        RemoteImage(urlString: avatar)
+                    } else {
+                        Palette.raised
+                        Image(systemName: "person.fill")
+                            .font(.system(size: 24))
+                            .foregroundColor(Palette.textSecondary)
+                    }
+                }
+                .frame(width: 58, height: 58)
+                .clipShape(Circle())
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(app.me.profile?.name.isEmpty == false ? app.me.profile?.name ?? "已登录" : (app.isLoggedIn ? "已登录" : "未登录"))
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundColor(Palette.text)
+                    Text(app.isLoggedIn ? "收藏、历史与预约会云端同步" : "登录后可同步云端收藏、历史与预约")
+                        .font(.system(size: 12))
+                        .foregroundColor(Palette.textSecondary)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer()
+                Image(systemName: app.isLoggedIn ? "chevron.right" : "arrow.right")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(Palette.textTertiary)
+            }
+            .padding(14)
+            .neuRaised(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .padding(.horizontal, Metrics.pagePadding)
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityIdentifier("button.account")
+    }
+
     private var sectionPicker: some View {
-        ChipRow {
-            ForEach(LibraryModel.Section.allCases, id: \.rawValue) { item in
-                Chip(label: item.title, selected: section == item) {
+        HStack(spacing: 8) {
+            ForEach(LibrarySection.allCases, id: \.self) { item in
+                Chip(label: title(for: item), selected: section == item) {
                     section = item
+                    editing = false
+                    selection.removeAll()
                 }
             }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Metrics.pagePadding)
+    }
+
+    private func title(for item: LibrarySection) -> String {
+        switch item {
+        case .history: return "历史"
+        case .favorites: return "收藏"
+        case .reservations: return "预约"
         }
     }
+
+    // MARK: 分区内容
 
     @ViewBuilder
-    private func content(width: CGFloat) -> some View {
-        if model.loading, model.history.isEmpty, model.favorites.isEmpty, model.reservations.isEmpty {
-            LoadingView("正在加载…")
-        } else if let message = model.errorMessage {
-            ErrorRetryView(message: message) {
-                Task { await model.reload() }
-            }
-        } else {
-            switch section {
-            case .history:
-                historySection
-            case .favorites:
-                favoritesSection(columns: Metrics.posterColumns(for: width))
-            case .reservations:
-                reservationsSection
-            }
+    private var content: some View {
+        switch section {
+        case .history: historySection
+        case .favorites: favoritesSection
+        case .reservations: reservationsSection
         }
     }
 
-    // MARK: 历史
-
     private var historySection: some View {
-        VStack(spacing: 12) {
-            if model.history.isEmpty {
-                EmptyHint(text: "还没有观看记录", systemImage: "clock")
+        VStack(alignment: .leading, spacing: 12) {
+            if app.history.isEmpty {
+                EmptyHint(text: "还没有观看记录，去首页找部剧看看吧", systemImage: "clock")
             } else {
-                ForEach(model.history) { entry in
-                    HistoryRow(entry: entry) {
-                        Task { await model.removeHistory(entry) }
+                HStack(spacing: 10) {
+                    ForEach(HistoryFilter.allCases, id: \.self) { filter in
+                        Chip(label: filter.label, selected: historyFilter == filter) {
+                            historyFilter = filter
+                        }
                     }
-                    .padding(.horizontal, Metrics.pagePadding)
+                    Spacer(minLength: 0)
+                    Button(editing ? "完成" : "编辑") {
+                        editing.toggle()
+                        selection.removeAll()
+                    }
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(Palette.text)
+                    .buttonStyle(.plain)
+                    .padding(.trailing, Metrics.pagePadding)
+                    .accessibilityIdentifier("button.editHistory")
+                }
+                ForEach(filteredHistory) { entry in
+                    HistoryRow(entry: entry,
+                               selected: selection.contains(entry.seriesId),
+                               editing: editing) {
+                        if editing {
+                            if selection.contains(entry.seriesId) {
+                                selection.remove(entry.seriesId)
+                            } else {
+                                selection.insert(entry.seriesId)
+                            }
+                        } else {
+                            app.resume(entry)
+                        }
+                    }
+                    .accessibilityIdentifier("history.\(entry.seriesId)")
+                }
+                if editing {
+                    deleteBar
                 }
             }
         }
+        .padding(.horizontal, Metrics.pagePadding)
     }
 
-    // MARK: 收藏
-
-    /// 已登录走云端收藏；未登录退回本机收藏（FavoriteStore）
-    private var favoriteSeries: [Series] {
-        app.isLoggedIn ? model.favorites.map(\.asSeries) : app.localFavorites
-    }
-
-    private func favoritesSection(columns: Int) -> some View {
-        let list = favoriteSeries
-        return VStack(alignment: .leading, spacing: 12) {
-            if !app.isLoggedIn {
-                Text("未登录，展示的是本机收藏")
-                    .font(.system(size: 12))
-                    .foregroundColor(Palette.textTertiary)
-                    .padding(.horizontal, Metrics.pagePadding)
+    private var deleteBar: some View {
+        HStack {
+            Text(selection.isEmpty ? "勾选要删除的记录" : "已选 \(selection.count) 项")
+                .font(.system(size: 13))
+                .foregroundColor(Palette.textSecondary)
+            Spacer()
+            Button("删除所选") {
+                Task { await deleteSelected() }
             }
-            if list.isEmpty {
-                EmptyHint(text: "还没有收藏的剧集", systemImage: "heart")
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundColor(selection.isEmpty ? Palette.textTertiary : Palette.danger)
+            .disabled(selection.isEmpty)
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("button.deleteHistory")
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .neuInset(shape: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(.top, 4)
+    }
+
+    private func deleteSelected() async {
+        let ids = selection
+        for id in ids {
+            try? await app.api.deleteHistory(seriesId: id)
+        }
+        selection.removeAll()
+        editing = false
+        await app.refreshAccount()
+    }
+
+    private var favoritesSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            let items = favoriteSeries
+            if items.isEmpty {
+                EmptyHint(text: app.isLoggedIn ? "还没有收藏" : "还没有收藏。未登录时收藏只保存在本机，登录后会同步到云端",
+                          systemImage: "star")
             } else {
-                posterGrid(columns: columns) {
-                    ForEach(list) { series in
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: Metrics.cardSpacing)], spacing: 18) {
+                    ForEach(items) { series in
                         NavigationLink(value: series) {
                             SeriesCard(series: series)
                         }
@@ -186,151 +309,101 @@ struct LibraryView: View {
                         .accessibilityIdentifier("card.\(series.id)")
                     }
                 }
-                .padding(.horizontal, Metrics.pagePadding)
+                .padding(.horizontal, 2)
+                .padding(.vertical, 6)
             }
         }
+        .padding(.horizontal, Metrics.pagePadding)
     }
-
-    // MARK: 预约
 
     private var reservationsSection: some View {
-        VStack(spacing: 12) {
-            if model.reservations.isEmpty {
-                EmptyHint(text: "还没有预约的剧集", systemImage: "bell")
+        VStack(alignment: .leading, spacing: 12) {
+            if !app.isLoggedIn {
+                EmptyHint(text: "登录后可以预约想看的剧，上线时提醒你", systemImage: "bell")
+                PillButton(title: "去登录", systemImage: "arrow.right.circle") { loginPresented = true }
+                    .frame(maxWidth: .infinity)
             } else {
-                ForEach(model.reservations) { item in
-                    ReservationRow(item: item)
-                        .padding(.horizontal, Metrics.pagePadding)
+                HStack(spacing: 8) {
+                    Chip(label: "待上线", selected: !showOnlineReservations) {
+                        showOnlineReservations = false
+                        Task { await model.loadReservations(online: false) }
+                    }
+                    Chip(label: "已上线", selected: showOnlineReservations) {
+                        showOnlineReservations = true
+                        Task { await model.loadReservations(online: true) }
+                    }
+                }
+                if model.reservations.isEmpty {
+                    EmptyHint(text: model.reservationsLoading ? "正在加载…" : "这里还没有预约的剧", systemImage: "bell")
+                } else {
+                    ForEach(model.reservations) { item in
+                        NavigationLink(value: Series(id: item.seriesId, title: item.title, cover: item.cover, episodes: item.episodeCount)) {
+                            HStack(spacing: 12) {
+                                RemoteImage(urlString: item.cover)
+                                    .frame(width: 54, height: 72)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(item.title)
+                                        .font(.system(size: 15, weight: .medium))
+                                        .foregroundColor(Palette.text)
+                                        .lineLimit(1)
+                                    Text(item.publishText.isEmpty ? (item.desc.isEmpty ? "全\(item.episodeCount)集" : item.desc) : item.publishText)
+                                        .font(.system(size: 12))
+                                        .foregroundColor(Palette.textTertiary)
+                                        .lineLimit(2)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(10)
+                            .neuRaised(shape: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
+                        .buttonStyle(PressStyle())
+                    }
                 }
             }
         }
+        .padding(.horizontal, Metrics.pagePadding)
     }
 }
 
-// MARK: - 行视图
-
-private enum LibraryTime {
-    static let formatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "MM-dd HH:mm"
-        return formatter
-    }()
-
-    static func text(_ ms: Double) -> String {
-        guard ms > 0 else { return "" }
-        return formatter.string(from: Date(timeIntervalSince1970: ms / 1000))
-    }
-}
-
-private struct HistoryRow: View {
+struct HistoryRow: View {
     let entry: HistoryEntry
-    let onDelete: () -> Void
+    let selected: Bool
+    let editing: Bool
+    let action: () -> Void
+
+    private let posterWidth: CGFloat = 64
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            NavigationLink(value: entry.asSeries) {
+        Button(action: action) {
+            HStack(spacing: 12) {
                 RemoteImage(urlString: entry.cover)
-                    .frame(width: 64, height: 64 * Metrics.posterRatio)
-                    .clipShape(RoundedRectangle(cornerRadius: Metrics.posterRadius, style: .continuous))
-                    .shadow(color: .black.opacity(0.25), radius: 5, x: 2, y: 4)
-            }
-            .buttonStyle(PressStyle())
-
-            NavigationLink(value: entry.asSeries) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(entry.title.isEmpty ? "未知剧集" : entry.title)
-                        .font(.system(size: 14, weight: .medium))
+                    .frame(width: posterWidth, height: posterWidth * Metrics.posterRatio)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(alignment: .bottom) {
+                        ProgressLine(ratio: entry.watchedRatio ?? 0.04)
+                    }
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(entry.title)
+                        .font(.system(size: 15, weight: .medium))
                         .foregroundColor(Palette.text)
-                        .lineLimit(1)
-                    Text(progressText)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                    Text("\(Format.episode(entry.episodeIndex)) · \(Format.clock(Double(entry.positionMs) / 1000))\(entry.episodeCount > 0 ? " · 全\(entry.episodeCount)集" : "")")
                         .font(.system(size: 12))
-                        .foregroundColor(Palette.textSecondary)
+                        .foregroundColor(Palette.textTertiary)
                         .lineLimit(1)
-                    ProgressLine(ratio: entry.watchedRatio ?? 0.02)
-                    if !dateText.isEmpty {
-                        Text(dateText)
-                            .font(.system(size: 11))
-                            .foregroundColor(Palette.textTertiary)
-                    }
-                }
-            }
-            .buttonStyle(PressStyle())
-
-            Spacer(minLength: 0)
-
-            Button(action: onDelete) {
-                Image(systemName: "trash")
-                    .font(.system(size: 14))
-                    .foregroundColor(Palette.textTertiary)
-                    .frame(width: 36, height: 36)
-                    .neuRaised(shape: Circle())
-            }
-            .buttonStyle(PressStyle())
-            .accessibilityIdentifier("button.deleteHistory.\(entry.seriesId)")
-        }
-        .padding(12)
-        .neuRaised(shape: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
-    }
-
-    private var progressText: String {
-        if entry.episodeIndex > 0 {
-            return "看到 \(Format.episode(entry.episodeIndex)) · \(Format.clock(Double(entry.positionMs) / 1000))"
-        }
-        return "看过一点"
-    }
-
-    private var dateText: String { LibraryTime.text(entry.time) }
-}
-
-private struct ReservationRow: View {
-    let item: Reservation
-
-    var body: some View {
-        NavigationLink(value: Series(id: item.seriesId, title: item.title, cover: item.cover, episodes: item.episodeCount)) {
-            HStack(alignment: .top, spacing: 12) {
-                RemoteImage(urlString: item.cover)
-                    .frame(width: 64, height: 64 * Metrics.posterRatio)
-                    .clipShape(RoundedRectangle(cornerRadius: Metrics.posterRadius, style: .continuous))
-                    .shadow(color: .black.opacity(0.25), radius: 5, x: 2, y: 4)
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 8) {
-                        Text(item.title.isEmpty ? "未知剧集" : item.title)
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundColor(Palette.text)
-                            .lineLimit(1)
-                        onlineTag
-                    }
-                    if !item.publishText.isEmpty {
-                        Text(item.publishText)
-                            .font(.system(size: 12))
-                            .foregroundColor(Palette.textSecondary)
-                            .lineLimit(1)
-                    }
-                    if !item.desc.isEmpty {
-                        Text(item.desc)
-                            .font(.system(size: 12))
-                            .foregroundColor(Palette.textTertiary)
-                            .lineLimit(2)
-                    }
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(Palette.textTertiary)
+                if editing {
+                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 22))
+                        .foregroundColor(selected ? Palette.cream : Palette.textTertiary)
+                }
             }
-            .padding(12)
-            .neuRaised(shape: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
+            .padding(10)
+            .neuRaised(shape: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(PressStyle())
-        .accessibilityIdentifier("reservation.\(item.seriesId)")
-    }
-
-    private var onlineTag: some View {
-        Text(item.online ? "已上线" : "未上线")
-            .font(.system(size: 10, weight: .semibold))
-            .foregroundColor(item.online ? Palette.ink : Palette.textSecondary)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
-            .background(Capsule().fill(item.online ? Palette.cream : Palette.raised))
     }
 }

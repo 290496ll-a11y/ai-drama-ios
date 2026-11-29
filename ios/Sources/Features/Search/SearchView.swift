@@ -1,230 +1,309 @@
 import SwiftUI
 
-// 搜索页：suggest 联想 + search 分页结果（海报网格）。
-// 点结果用 NavigationLink(value: Series) 推详情（外层 TabRoot 已注册 destination）。
-// 搜索历史存 UserDefaults，读写走 Support.swift 里 Settings 的现成方法。
+@MainActor
+final class SearchModel: ObservableObject {
+    @Published var query = ""
+    @Published private(set) var suggestions: [String] = []
+    @Published private(set) var results: [Series] = []
+    @Published private(set) var searched = false
+    @Published private(set) var loading = false
+    @Published private(set) var more = false
+    @Published private(set) var errorMessage: String?
+    /// 热搜榜，用来当"大家都在看"
+    @Published private(set) var hot: [Series] = []
+    @Published private(set) var history: [String] = Settings.searchHistoryList
 
-private extension String {
-    var trimmedForSearch: String { trimmingCharacters(in: .whitespacesAndNewlines) }
+    private let api: CoreAPI
+    private var page = 1
+    private var generation = 0
+    private var suggestTask: Task<Void, Never>?
+
+    init(api: CoreAPI) {
+        self.api = api
+    }
+
+    func onAppear() async {
+        guard hot.isEmpty else { return }
+        if let board = try? await api.rank(board: "ranklist_hot_search_sc") {
+            hot = board.items
+        }
+    }
+
+    /// 输入时联想，250ms 防抖
+    func queryChanged(_ text: String) async {
+        suggestTask?.cancel()
+        let keyword = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !keyword.isEmpty else {
+            suggestions = []
+            return
+        }
+        let api = self.api
+        suggestTask = Task {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            guard !Task.isCancelled else { return }
+            let list = (try? await api.suggest(keyword))?.items ?? []
+            guard !Task.isCancelled else { return }
+            suggestions = list
+        }
+    }
+
+    func search(_ term: String) async {
+        let keyword = term.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !keyword.isEmpty else { return }
+        query = keyword
+        Settings.addSearchTerm(keyword)
+        history = Settings.searchHistoryList
+        suggestions = []
+        searched = true
+        generation += 1
+        let gen = generation
+        loading = true
+        errorMessage = nil
+        results = []
+        do {
+            let found = try await api.search(keyword, page: 1)
+            guard gen == generation else { return }
+            results = found.items
+            page = 1
+            more = found.more
+        } catch {
+            guard gen == generation else { return }
+            errorMessage = error.localizedDescription
+        }
+        if gen == generation {
+            loading = false
+        }
+    }
+
+    func loadMore() async {
+        guard !loading, more else { return }
+        let api = self.api
+        generation += 1
+        let gen = generation
+        let nextPage = page + 1
+        let known = Set(results.map(\.id))
+        loading = true
+        do {
+            let found = try await api.search(query, page: nextPage)
+            guard gen == generation else { return }
+            let fresh = found.items.filter { !known.contains($0.id) }
+            results += fresh
+            page = nextPage
+            more = found.more && !fresh.isEmpty
+        } catch {
+            // 翻页失败不打扰
+        }
+        if gen == generation {
+            loading = false
+        }
+    }
+
+    func clearHistory() {
+        Settings.clearSearchHistory()
+        history = []
+    }
+
+    func backToStart() {
+        suggestTask?.cancel()
+        suggestions = []
+        searched = false
+        results = []
+        errorMessage = nil
+        query = ""
+    }
 }
 
+@MainActor
 struct SearchView: View {
-    let api: CoreAPI
+    @StateObject private var model: SearchModel
+    @FocusState private var focused: Bool
 
-    @State private var query = ""
-    @State private var submitted = ""
-    @State private var suggestions: [String] = []
-    @State private var items: [Series] = []
-    @State private var totalCount = 0
-    @State private var hasMore = false
-    @State private var page = 1
-    @State private var searching = false
-    @State private var errorMessage: String?
-    @State private var history: [String] = Settings.searchHistoryList
-    @FocusState private var fieldFocused: Bool
+    init(api: CoreAPI) {
+        _model = StateObject(wrappedValue: SearchModel(api: api))
+    }
 
     var body: some View {
-        GeometryReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    searchBar
-                    if query.trimmedForSearch.isEmpty {
-                        historySection
-                    } else {
-                        if !suggestions.isEmpty, items.isEmpty {
-                            suggestionSection
-                        }
-                        resultSection(columns: Metrics.posterColumns(for: proxy.size.width))
-                    }
-                }
-                .padding(.vertical, 12)
-            }
-            .scrollDismissesKeyboard(.interactively)
+        VStack(spacing: 0) {
+            searchBar
+            content
         }
         .background(Palette.background)
         .navigationTitle("搜索")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Palette.background, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
-        .task(id: query) { await refreshSuggestions() }
-        .onAppear { fieldFocused = true }
+        .task { await model.onAppear() }
+        .onAppear {
+            // 等转场结束再弹键盘，不然键盘会把导航栏顶乱
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { focused = true }
+        }
         .accessibilityIdentifier("screen.search")
     }
 
-    // MARK: 搜索框
-
     private var searchBar: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundColor(Palette.textTertiary)
-            TextField("搜索剧名 / 演员", text: $query)
-                .font(.system(size: 14))
-                .focused($fieldFocused)
-                .submitLabel(.search)
-                .onSubmit { Task { await runSearch() } }
-                .accessibilityIdentifier("field.search")
-            if !query.isEmpty {
-                Button {
-                    clearAll()
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 15))
-                        .foregroundColor(Palette.textTertiary)
+        HStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(Palette.textTertiary)
+                TextField("剧名 / 演员", text: $model.query)
+                    .focused($focused)
+                    .submitLabel(.search)
+                    .foregroundColor(Palette.text)
+                    .onSubmit { Task { await model.search(model.query) } }
+                    .onChange(of: model.query) { text in
+                        Task { await model.queryChanged(text) }
+                    }
+                    .accessibilityIdentifier("field.search")
+                if !model.query.isEmpty {
+                    Button {
+                        model.query = ""
+                        model.backToStart()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 16))
+                            .foregroundColor(Palette.textTertiary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("button.clearQuery")
                 }
-                .buttonStyle(PressStyle())
-                .accessibilityIdentifier("button.clearQuery")
             }
+            .padding(.horizontal, 14)
+            .frame(height: 40)
+            .neuInset(shape: Capsule())
+            Button {
+                focused = false
+                Task { await model.search(model.query) }
+            } label: {
+                Text("搜索")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(Palette.ink)
+                    .padding(.horizontal, 20)
+                    .frame(height: 40)
+                    .neuSelected(shape: Capsule())
+            }
+            .buttonStyle(PressStyle())
+            .accessibilityIdentifier("button.submitSearch")
         }
-        .padding(.horizontal, 16)
-        .frame(height: 40)
-        .neuInset(shape: Capsule())
         .padding(.horizontal, Metrics.pagePadding)
+        .padding(.vertical, 10)
     }
-
-    // MARK: 历史与联想
 
     @ViewBuilder
-    private var historySection: some View {
-        if !history.isEmpty {
-            SectionHeader(title: "搜索历史", actionTitle: "清除") {
-                Settings.clearSearchHistory()
-                history = []
-            }
-            ChipRow {
-                ForEach(history, id: \.self) { term in
-                    Chip(label: term) {
-                        Task { await runSearch(term) }
-                    }
+    private var content: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 22) {
+                if model.searched {
+                    resultsSection
+                } else if !model.suggestions.isEmpty {
+                    suggestionsSection
+                } else {
+                    if !model.history.isEmpty { historySection }
+                    if !model.hot.isEmpty { hotSection }
                 }
             }
+            .padding(.vertical, 8)
+            .padding(.bottom, 24)
         }
+        .scrollDismissesKeyboard(.immediately)
     }
 
-    private var suggestionSection: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("联想词")
-                .font(.system(size: 12))
-                .foregroundColor(Palette.textTertiary)
-                .padding(.horizontal, Metrics.pagePadding)
-            ChipRow {
-                ForEach(suggestions, id: \.self) { term in
-                    Chip(label: term) {
-                        Task { await runSearch(term) }
-                    }
-                }
-            }
-        }
-    }
-
-    // MARK: 结果
-
-    @ViewBuilder
-    private func resultSection(columns: Int) -> some View {
-        if searching, items.isEmpty {
-            LoadingView("正在搜索…")
-        } else if let message = errorMessage, items.isEmpty {
-            ErrorRetryView(message: message) {
-                Task { await runSearch(submitted) }
-            }
-        } else if items.isEmpty, !submitted.isEmpty {
-            EmptyHint(text: "没有找到「\(submitted)」相关的剧集", systemImage: "film")
-        } else if !items.isEmpty {
+    private var resultsSection: some View {
+        GeometryReader { proxy in
             VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(title: "搜索结果", detail: countText)
-                posterGrid(columns: columns) {
-                    ForEach(items) { series in
-                        NavigationLink(value: series) {
-                            SeriesCard(series: series)
+                if model.results.isEmpty {
+                    if model.loading {
+                        LoadingView(text: "正在搜索…")
+                    } else if let message = model.errorMessage {
+                        ErrorRetryView(message: message) {
+                            Task { await model.search(model.query) }
                         }
-                        .buttonStyle(PressStyle())
-                        .accessibilityIdentifier("card.\(series.id)")
-                        .onAppear {
-                            // 滑到底自动接下一页
-                            if series.id == items.last?.id, hasMore, !searching {
-                                Task { await loadMore() }
+                    } else {
+                        EmptyHint(text: "没找到“\(model.query)”相关的剧集，换个关键词试试", systemImage: "magnifyingglass")
+                    }
+                } else {
+                    Text("找到 \(model.results.count) 部\(model.more ? "以上" : "")")
+                        .font(.system(size: 13))
+                        .foregroundColor(Palette.textTertiary)
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Metrics.cardSpacing),
+                                             count: Metrics.posterColumns(for: proxy.size.width)),
+                              spacing: 18) {
+                        ForEach(model.results) { series in
+                            NavigationLink(value: series) {
+                                SeriesCard(series: series, subtitle: series.tags.prefix(3).joined(separator: " · "))
+                            }
+                            .buttonStyle(PressStyle())
+                            .accessibilityIdentifier("card.\(series.id)")
+                            .onAppear {
+                                if series.id == model.results.last?.id {
+                                    Task { await model.loadMore() }
+                                }
                             }
                         }
                     }
+                    if model.loading { LoadingView() }
                 }
-                .padding(.horizontal, Metrics.pagePadding)
-                if searching {
-                    LoadingView()
+            }
+            .padding(.horizontal, Metrics.pagePadding)
+        }
+    }
+
+    private var suggestionsSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(model.suggestions, id: \.self) { word in
+                Button {
+                    Task { await model.search(word) }
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 14))
+                            .foregroundColor(Palette.textTertiary)
+                        Text(word)
+                            .font(.system(size: 15))
+                            .foregroundColor(Palette.text)
+                            .lineLimit(1)
+                        Spacer()
+                    }
+                    .padding(.horizontal, Metrics.pagePadding)
+                    .padding(.vertical, 12)
                 }
+                .buttonStyle(PressStyle())
+                .accessibilityIdentifier("suggestion.\(word)")
             }
         }
     }
 
-    private var countText: String {
-        totalCount > 0 ? "共 \(totalCount) 条" : "共 \(items.count) 条"
-    }
-
-    // MARK: 动作
-
-    private func runSearch(_ term: String? = nil) async {
-        let target = (term ?? query).trimmedForSearch
-        guard !target.isEmpty else { return }
-        query = target
-        submitted = target
-        fieldFocused = false
-        searching = true
-        errorMessage = nil
-        suggestions = []
-        do {
-            let result = try await api.search(target, page: 1)
-            items = result.items
-            totalCount = result.total
-            hasMore = result.more
-            page = 1
-            Settings.addSearchTerm(target)
-            history = Settings.searchHistoryList
-        } catch {
-            errorMessage = error.localizedDescription
-            items = []
-            totalCount = 0
-            hasMore = false
+    private var historySection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "搜索历史", actionTitle: "清除") {
+                model.clearHistory()
+            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], alignment: .leading, spacing: 8) {
+                ForEach(model.history, id: \.self) { word in
+                    Chip(label: word) {
+                        Task { await model.search(word) }
+                    }
+                }
+            }
+            .padding(.horizontal, Metrics.pagePadding)
         }
-        searching = false
     }
 
-    private func loadMore() async {
-        guard hasMore, !searching, !submitted.isEmpty else { return }
-        searching = true
-        do {
-            let result = try await api.search(submitted, page: page + 1)
-            let known = Set(items.map(\.id))
-            let fresh = result.items.filter { !known.contains($0.id) }
-            items.append(contentsOf: fresh)
-            totalCount = max(totalCount, result.total)
-            hasMore = result.more && !fresh.isEmpty
-            page += 1
-        } catch {
-            // 翻页失败不打断已出的结果，滑回来会再试
+    private var hotSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "大家都在看")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: Metrics.cardSpacing) {
+                    ForEach(model.hot) { series in
+                        NavigationLink(value: series) {
+                            SeriesCard(series: series, width: 114, showsRank: true)
+                        }
+                        .buttonStyle(PressStyle())
+                        .accessibilityIdentifier("card.\(series.id)")
+                    }
+                }
+                .padding(.horizontal, Metrics.pagePadding)
+            }
         }
-        searching = false
-    }
-
-    /// 联想词：输入停顿 260ms 后拉一次，避免每个按键都打核心
-    private func refreshSuggestions() async {
-        let term = query.trimmedForSearch
-        guard !term.isEmpty else {
-            suggestions = []
-            return
-        }
-        try? await Task.sleep(nanoseconds: 260_000_000)
-        guard !Task.isCancelled, term == query.trimmedForSearch else { return }
-        suggestions = (try? await api.suggest(term))?.items ?? []
-    }
-
-    private func clearAll() {
-        query = ""
-        submitted = ""
-        suggestions = []
-        items = []
-        totalCount = 0
-        hasMore = false
-        page = 1
-        errorMessage = nil
-        fieldFocused = true
     }
 }

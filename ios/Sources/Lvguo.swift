@@ -25,7 +25,8 @@ enum Lvguo {
     /// 启动核心内嵌 HTTP 服务（/media/:vid.mp4 与 /api/*），重复调用无害
     @discardableResult
     static func startHTTP() -> String? {
-        guard let p = lvguo_start_http("{}") else { return nil }
+        let caps = "{\"desktop\":false,\"download\":false,\"nativePlayer\":false,\"gpuShaders\":false,\"coreUpdate\":false}"
+        guard let p = lvguo_start_http("127.0.0.1:0", nil, caps) else { return nil }
         defer { lvguo_free(p) }
         return String(cString: p)
     }

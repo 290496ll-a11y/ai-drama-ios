@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct FeedItem: Identifiable {
+struct FeedItem: Identifiable, Hashable {
     let id: String
     let title: String
     let vid: String?

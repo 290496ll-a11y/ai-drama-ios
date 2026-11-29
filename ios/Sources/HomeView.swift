@@ -44,6 +44,7 @@ struct HomeView: View {
     @EnvironmentObject var model: CoreModel
     @State private var items: [FeedItem] = []
     @State private var loading = false
+    @State private var diagText = ""
 
     var body: some View {
         NavigationStack {
@@ -83,8 +84,19 @@ struct HomeView: View {
         }
         .overlay {
             if items.isEmpty {
-                Text(loading ? "加载中…" : "下拉刷新试试")
-                    .foregroundColor(.secondary)
+                VStack(spacing: 8) {
+                    Text(loading ? "加载中…" : "下拉刷新试试")
+                        .foregroundColor(.secondary)
+                    if !diagText.isEmpty {
+                        Text(diagText)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundColor(.red)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(8)
+                            .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 8))
+                    }
+                }
+                .padding()
             }
         }
     }
@@ -93,12 +105,27 @@ struct HomeView: View {
         guard model.ready, !loading else { return }
         loading = true
         defer { loading = false }
+        diagText = ""
         let home = await Lvguo.bg { Lvguo.call("home") }
         var parsed = FeedExtractor.items(in: home.data)
         if parsed.isEmpty {
             let rank = await Lvguo.bg { Lvguo.call("rank") }
             parsed = FeedExtractor.items(in: rank.data)
+            if parsed.isEmpty {
+                diagText = Self.diag("home", home) + "\n" + Self.diag("rank", rank)
+            }
         }
         items = parsed
+    }
+
+    private static func diag(_ name: String, _ r: LvguoResult) -> String {
+        if !r.ok {
+            return "\(name) 调用失败：\(r.error ?? "未知错误")"
+        }
+        if let d = try? JSONSerialization.data(withJSONObject: r.data, options: [.prettyPrinted]),
+           let s = String(data: d, encoding: .utf8) {
+            return "\(name) 返回 ok 但没挖到条目，原始 JSON：\n" + String(s.prefix(400))
+        }
+        return "\(name) 返回 ok，但 data 无法序列化"
     }
 }

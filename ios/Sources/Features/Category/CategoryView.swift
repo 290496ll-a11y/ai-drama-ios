@@ -199,6 +199,24 @@ struct CategoryView: View {
         .padding(.top, 8)
     }
 
+    /// 选了筛选条件时给个提示和一键清除
+    private var filterSummary: some View {
+        HStack {
+            Text("已选 \(model.selected.count) 项筛选")
+                .font(.system(size: 12))
+                .foregroundColor(Palette.textTertiary)
+            Spacer()
+            Button("清除筛选") {
+                Task { await model.clearFilters() }
+            }
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundColor(Palette.text)
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("button.clearFilters")
+        }
+        .padding(.horizontal, Metrics.pagePadding + 2)
+    }
+
     private var results: some View {
         GeometryReader { proxy in
             ScrollView {
@@ -214,6 +232,9 @@ struct CategoryView: View {
                             EmptyHint(text: "没有符合筛选的剧集", systemImage: "square.grid.2x2")
                         }
                     } else {
+                        if !model.selected.isEmpty {
+                            filterSummary
+                        }
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Metrics.cardSpacing),
                                                  count: Metrics.posterColumns(for: proxy.size.width)),
                                   spacing: 18) {

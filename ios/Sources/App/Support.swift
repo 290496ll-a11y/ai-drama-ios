@@ -88,6 +88,11 @@ enum ImagePipeline {
         return URLSession(configuration: configuration)
     }()
 
+    static func clearCache() {
+        memory.removeAllObjects()
+        session.configuration.urlCache?.removeAllCachedResponses()
+    }
+
     static func decode(_ data: Data, maxPixel: CGFloat) -> UIImage? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,

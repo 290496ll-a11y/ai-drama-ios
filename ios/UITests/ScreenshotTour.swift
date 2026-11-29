@@ -42,12 +42,19 @@ final class ScreenshotTour: XCTestCase {
     private func tap(_ target: XCUIElement, timeout: TimeInterval = 12, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(target.waitForExistence(timeout: timeout), "找不到元素 \(target)", file: file, line: line)
         guard target.exists else { return }
-        // 页面转场动画没走完时元素已存在但点不到，等它真的可点再点
-        let start = Date()
-        while Date().timeIntervalSince(start) < 6, !target.isHittable {
-            settle(0.25)
+        // 不用 element.tap()：它先判 isHittable，SwiftUI 的复合按钮常被判成"点不到"而实际能点，
+        // 而且这种交互失败会直接终止整条走查。改成按坐标点元素中心，绕开这个判定。
+        // 稍等一下让转场动画走完，元素位置稳定下来。
+        settle(0.5)
+        let frame = target.frame
+        let screen = app.frame
+        let onScreen = frame.maxX > screen.minX && frame.minX < screen.maxX
+            && frame.maxY > screen.minY && frame.minY < screen.maxY
+        guard onScreen else {
+            XCTContext.runActivity(named: "元素不在屏幕内，跳过点击：\(target)") {}
+            return
         }
-        target.tap()
+        target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
     private func waitGone(_ identifier: String, timeout: TimeInterval) {

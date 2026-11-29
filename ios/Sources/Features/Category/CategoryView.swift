@@ -196,6 +196,7 @@ struct CategoryView: View {
                 .padding(.vertical, 4)
             }
         }
+        .padding(.leading, Metrics.pagePadding)
         .padding(.top, 8)
     }
 

@@ -57,6 +57,11 @@ final class ScreenshotTour: XCTestCase {
         target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
+    /// 只等元素出现、不点击：容器类标识只用来说明"页面到了"
+    private func waitFor(_ identifier: String, timeout: TimeInterval, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element(identifier).waitForExistence(timeout: timeout), "等不到页面 \(identifier)", file: file, line: line)
+    }
+
     private func waitGone(_ identifier: String, timeout: TimeInterval) {
         let target = element(identifier)
         let start = Date()
@@ -80,29 +85,25 @@ final class ScreenshotTour: XCTestCase {
         let cards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "card."))
         expectation(for: NSPredicate(format: "count >= %d", 6), evaluatedWith: cards)
         waitForExpectations(timeout: 25)
-        settle(1.5)
+        settle(2)
         snap("01-home")
-        app.swipeUp()
-        settle(1.0)
-        snap("02-home-feed")
-        app.swipeDown()
-        settle(0.6)
 
+        // 先在首页顶部把详情和播放器走完，滚动留到最后：
+        // 滚动回弹没停下来的时候点下去，只会把滚动停住，点击本身被吃掉。
         // 详情
         tap(firstCard)
-        tap(element("screen.detail"), timeout: 8)
-        tap(element("button.play"), timeout: 12)
-        settle(1.2)
+        waitFor("screen.detail", timeout: 10)
+        settle(1.5)
         snap("03-detail")
         app.swipeUp()
-        settle(0.8)
+        settle(1.5)
         snap("04-detail-episodes")
         app.swipeDown()
-        settle(0.6)
+        settle(1.5)
 
         // 播放器
         tap(element("button.play"))
-        tap(element("screen.player"), timeout: 8)
+        waitFor("screen.player", timeout: 10)
         settle(4)
         snap("05-player")
         tap(element("button.playerSettings"))
@@ -136,7 +137,7 @@ final class ScreenshotTour: XCTestCase {
 
         // 分类
         tapTab("分类")
-        tap(element("screen.category"), timeout: 8)
+        waitFor("screen.category", timeout: 8)
         settle(1.5)
         snap("09-category")
         tap(element("chip.逆袭"))
@@ -145,7 +146,7 @@ final class ScreenshotTour: XCTestCase {
 
         // 榜单
         tapTab("榜单")
-        tap(element("screen.rank"), timeout: 8)
+        waitFor("screen.rank", timeout: 8)
         settle(1.5)
         snap("11-rank")
         tap(element("chip.热播"))
@@ -154,7 +155,7 @@ final class ScreenshotTour: XCTestCase {
 
         // 我的 / 设置 / 诊断
         tapTab("我的")
-        tap(element("screen.library"), timeout: 8)
+        waitFor("screen.library", timeout: 8)
         settle(1.0)
         snap("13-library")
         tap(element("chip.收藏"))
@@ -166,7 +167,7 @@ final class ScreenshotTour: XCTestCase {
         tap(element("button.closeLogin"))
         settle(0.6)
         tap(element("button.settings"))
-        tap(element("screen.settings"), timeout: 8)
+        waitFor("screen.settings", timeout: 8)
         settle(1.0)
         snap("16-settings")
         app.swipeUp()
@@ -175,11 +176,16 @@ final class ScreenshotTour: XCTestCase {
         settle(2.0)
         snap("17-diagnostics")
 
-        // 搜索
+        // 搜索（先回首页往下滚一屏看推荐流，再回到顶部进搜索）
         tapTab("首页")
-        settle(0.8)
+        settle(1.0)
+        app.swipeUp()
+        settle(1.5)
+        snap("02-home-feed")
+        app.swipeDown()
+        settle(2.0)
         tap(element("button.search"))
-        tap(element("screen.search"), timeout: 8)
+        waitFor("screen.search", timeout: 8)
         settle(1.5)
         snap("18-search-start")
         let field = app.textFields["field.search"]
@@ -217,11 +223,11 @@ final class ScreenshotTour: XCTestCase {
 
         if firstCard.waitForExistence(timeout: 15) {
             tap(firstCard)
-            tap(element("screen.detail"), timeout: 10)
+            waitFor("screen.detail", timeout: 10)
             settle(1.5)
             snap("live-02-detail")
             tap(element("button.play"))
-            tap(element("screen.player"), timeout: 8)
+            waitFor("screen.player", timeout: 8)
             waitGone("view.playerLoading", timeout: 40)
             settle(6)
             snap("live-03-player")

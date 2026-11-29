@@ -1,142 +1,180 @@
 import SwiftUI
 
+// MARK: - 数据
+
 @MainActor
 final class CategoryModel: ObservableObject {
-    @Published private(set) var options: CategoryOptions?
-    @Published private(set) var typeId = "all"
-    @Published private(set) var boardId = RankBoards.fallback[0].id
-    /// 分组名 → 选中的选项 id，每组最多选一个
+    @Published private(set) var options = CategoryOptions()
+    /// 顶层维度：all / comic_series_rank / human / ai_playlet
+    @Published private(set) var type = "all"
+    /// 板块 id；空字符串让核心落到该维度第一个板块
+    @Published private(set) var board = ""
+    /// 筛选组名 → 选中项 id；空字典 = 不筛
     @Published private(set) var selected: [String: String] = [:]
     @Published private(set) var items: [Series] = []
     @Published private(set) var loading = false
+    @Published private(set) var loadingMore = false
     @Published private(set) var more = false
     @Published private(set) var errorMessage: String?
 
     private let api: CoreAPI
-    private var next = 0
     private var session = ""
+    private var next = 0
     private var generation = 0
+    private var startedOnce = false
 
     init(api: CoreAPI) {
         self.api = api
     }
 
-    var types: [CatOption] { options?.types ?? [] }
+    var boards: [CatBoard] { options.boards }
 
-    var boards: [CatBoard] {
-        if let list = options?.boards, !list.isEmpty { return list }
-        return RankBoards.fallback.map { CatBoard(id: $0.id, label: $0.label, groups: []) }
+    var currentBoard: CatBoard? {
+        options.boards.first { $0.id == board }
     }
 
-    var groups: [CatGroup] {
-        boards.first { $0.id == boardId }?.groups ?? []
-    }
-
-    var hasFilters: Bool { !groups.isEmpty }
+    // MARK: 加载
 
     func loadIfNeeded() async {
-        if options == nil {
-            await reload(useCache: true)
-        }
+        guard !startedOnce else { return }
+        startedOnce = true
+        await reload()
     }
 
-    func reload(useCache: Bool = false) async {
-        let api = self.api
-        let type = typeId
-        if useCache, options == nil,
-           let cached = api.cached("category.options", ["type": type], as: CategoryOptions.self) {
-            options = cached
-        }
-        let board = boardId
-        let filters = selected
+    /// 首屏 / 下拉刷新 / 换维度：筛选项和列表都重来
+    func reload() async {
         generation += 1
         let gen = generation
         loading = true
         errorMessage = nil
+        defer { if gen == generation { loading = false } }
 
-        let optionsTask = Task { try await api.categoryOptions(type: type) }
-        let listTask = Task { try await api.categoryList(type: type, board: board, selected: filters, offset: 0, session: "") }
-        if let fresh = try? await optionsTask.value, gen == generation {
-            options = fresh
+        // 首屏先用缓存画一版，再去拿新的，避免白屏
+        if items.isEmpty, let cached: CategoryOptions = api.cached("category.options", ["type": type]),
+           !cached.types.isEmpty {
+            adoptOptions(cached)
+        }
+
+        do {
+            let opts = try await api.categoryOptions(type: type)
+            guard gen == generation else { return }
+            adoptOptions(opts)
+        } catch {
+            guard gen == generation else { return }
+            // 筛选项拿不到：还没有可用的维度就只能报错
+            if options.types.isEmpty {
+                errorMessage = error.localizedDescription
+                return
+            }
+        }
+        await loadFirstPage()
+    }
+
+    func switchType(_ id: String) async {
+        guard id != type else { return }
+        type = id
+        board = ""
+        selected = [:]
+        items = []
+        more = false
+        errorMessage = nil
+        await reload()
+    }
+
+    func switchBoard(_ id: String) async {
+        board = id
+        selected = [:]
+        await loadFirstPage()
+    }
+
+    /// 再点一次已选中的筛选项 = 取消这个维度的筛选
+    func toggleOption(group: String, id: String) async {
+        if selected[group] == id {
+            selected[group] = nil
+        } else {
+            selected[group] = id
+        }
+        await loadFirstPage()
+    }
+
+    func loadMore() async {
+        guard more, !loadingMore, !loading else { return }
+        generation += 1
+        let gen = generation
+        loadingMore = true
+        defer { if gen == generation { loadingMore = false } }
+
+        do {
+            let page = try await api.categoryList(type: type, board: board, selected: selected,
+                                                  offset: next, session: session)
+            guard gen == generation else { return }
+            apply(page, append: true)
+        } catch {
+            // 翻页失败不打断已有内容，滚到底时会再试
+        }
+    }
+
+    // MARK: 内部
+
+    /// 板块列表跟着维度走；当前板块不在新维度里就落回第一个板块并清掉筛选
+    private func adoptOptions(_ opts: CategoryOptions) {
+        options = opts
+        if !opts.boards.contains(where: { $0.id == board }) {
+            selected = [:]
+            board = opts.boards.first?.id ?? ""
+        }
+    }
+
+    private func loadFirstPage() async {
+        generation += 1
+        let gen = generation
+        loading = true
+        errorMessage = nil
+        items = []
+        more = false
+        next = 0
+        session = ""
+        defer { if gen == generation { loading = false } }
+
+        if let cached: Page = api.cached("category.list", listParams(offset: 0, session: "")),
+           !cached.items.isEmpty {
+            apply(cached, append: false)
         }
         do {
-            let page = try await listTask.value
+            let page = try await api.categoryList(type: type, board: board, selected: selected,
+                                                  offset: 0, session: "")
             guard gen == generation else { return }
             apply(page, append: false)
         } catch {
             guard gen == generation else { return }
-            errorMessage = error.localizedDescription
+            if items.isEmpty {
+                errorMessage = error.localizedDescription
+            }
         }
-        if gen == generation {
-            loading = false
-        }
     }
 
-    func selectType(_ id: String) async {
-        guard id != typeId else { return }
-        typeId = id
-        boardId = boards.first?.id ?? RankBoards.fallback[0].id
-        selected = [:]
-        items = []
-        await reload()
+    /// 和 CoreAPI.categoryList 内部构造的参数保持完全一致，缓存键才能对上
+    private func listParams(offset: Int, session: String) -> [String: Any] {
+        ["type": type, "board": board, "selected": selected, "offset": offset, "session": session]
     }
 
-    func selectBoard(_ id: String) async {
-        guard id != boardId else { return }
-        boardId = id
-        selected = [:]
-        items = []
-        await reload()
-    }
-
-    func toggle(_ option: CatOption, in group: String) async {
-        if selected[group] == option.id {
-            selected.removeValue(forKey: group)
-        } else {
-            selected[group] = option.id
-        }
-        items = []
-        await reload()
-    }
-
-    func clearFilters() async {
-        guard !selected.isEmpty else { return }
-        selected = [:]
-        items = []
-        await reload()
-    }
-
-    func loadMore() async {
-        guard !loading, more else { return }
-        let api = self.api
-        generation += 1
-        let gen = generation
-        let offset = next
+    private func apply(_ page: Page, append: Bool) {
+        let previousNext = next
         let known = Set(items.map(\.id))
-        loading = true
-        do {
-            let page = try await api.categoryList(type: typeId, board: boardId, selected: selected,
-                                                  offset: offset, session: session)
-            guard gen == generation else { return }
-            apply(page, append: true, known: known, previousNext: offset)
-        } catch {
-            // 翻页失败不打扰，下次滚到底再试
-        }
-        if gen == generation {
-            loading = false
-        }
-    }
-
-    private func apply(_ page: Page, append: Bool, known: Set<String> = [], previousNext: Int = 0) {
         let fresh = page.items.filter { !$0.id.isEmpty && !known.contains($0.id) }
-        items = append ? items + fresh : fresh
-        next = page.next
+        if append {
+            items.append(contentsOf: fresh)
+        } else {
+            items = fresh
+        }
         session = page.session
-        more = page.more && page.next > previousNext
+        next = page.next
+        more = page.more && (!fresh.isEmpty || page.next > previousNext)
     }
 }
 
-@MainActor
+// MARK: - 界面
+
 struct CategoryView: View {
     @StateObject private var model: CategoryModel
 
@@ -145,26 +183,15 @@ struct CategoryView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ChipRow {
-                ForEach(model.types) { type in
-                    Chip(label: type.label, selected: model.typeId == type.id) {
-                        Task { await model.selectType(type.id) }
-                    }
+        GeometryReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    filterHeader
+                    grid(columns: Metrics.posterColumns(for: proxy.size.width))
                 }
+                .padding(.vertical, 12)
             }
-            ChipRow {
-                ForEach(model.boards) { board in
-                    Chip(label: RankBoards.board(board.id).short, selected: model.boardId == board.id) {
-                        Task { await model.selectBoard(board.id) }
-                    }
-                }
-            }
-            .padding(.top, -8)
-            if model.hasFilters {
-                filterRows
-            }
-            results
+            .refreshable { await model.reload() }
         }
         .background(Palette.background)
         .navigationTitle("分类")
@@ -175,91 +202,96 @@ struct CategoryView: View {
         .accessibilityIdentifier("screen.category")
     }
 
-    private var filterRows: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(model.groups) { group in
-                HStack(spacing: 10) {
-                    Text(group.name)
-                        .font(.system(size: 12))
-                        .foregroundColor(Palette.textTertiary)
-                        .frame(width: 56, alignment: .leading)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(group.items) { option in
-                                Chip(label: option.label, selected: model.selected[group.name] == option.id) {
-                                    Task { await model.toggle(option, in: group.name) }
-                                }
-                            }
-                        }
+    /// 维度一行、板块一行、再跟当前板块的各组筛选
+    @ViewBuilder
+    private var filterHeader: some View {
+        if !model.options.types.isEmpty {
+            ChipRow {
+                ForEach(model.options.types) { option in
+                    Chip(label: option.label, selected: model.type == option.id) {
+                        Task { await model.switchType(option.id) }
                     }
                 }
-                .padding(.vertical, 4)
             }
         }
-        .padding(.top, 8)
+        if !model.boards.isEmpty {
+            ChipRow {
+                ForEach(model.boards) { item in
+                    Chip(label: item.label, selected: model.board == item.id) {
+                        Task { await model.switchBoard(item.id) }
+                    }
+                }
+            }
+        }
+        ForEach(model.currentBoard?.groups ?? []) { group in
+            groupRow(group)
+        }
     }
 
-    /// 选了筛选条件时给个提示和一键清除
-    private var filterSummary: some View {
-        HStack {
-            Text("已选 \(model.selected.count) 项筛选")
-                .font(.system(size: 12))
+    private func groupRow(_ group: CatGroup) -> some View {
+        ChipRow {
+            Text(group.name)
+                .font(.system(size: 12, weight: .medium))
                 .foregroundColor(Palette.textTertiary)
-            Spacer()
-            Button("清除筛选") {
-                Task { await model.clearFilters() }
+            ForEach(group.items) { option in
+                Chip(label: option.label, selected: model.selected[group.name] == option.id) {
+                    Task { await model.toggleOption(group: group.name, id: option.id) }
+                }
             }
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundColor(Palette.text)
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("button.clearFilters")
         }
-        .padding(.horizontal, Metrics.pagePadding + 2)
     }
 
-    private var results: some View {
-        GeometryReader { proxy in
-            ScrollView {
-                LazyVStack(spacing: 16) {
-                    if model.items.isEmpty {
-                        if model.loading {
-                            LoadingView(text: "正在筛选…")
-                        } else if let message = model.errorMessage {
-                            ErrorRetryView(message: message) {
-                                Task { await model.reload() }
-                            }
-                        } else {
-                            EmptyHint(text: "没有符合筛选的剧集", systemImage: "square.grid.2x2")
-                        }
-                    } else {
-                        if !model.selected.isEmpty {
-                            filterSummary
-                        }
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Metrics.cardSpacing),
-                                                 count: Metrics.posterColumns(for: proxy.size.width)),
-                                  spacing: 18) {
-                            ForEach(model.items) { series in
-                                NavigationLink(value: series) {
-                                    SeriesCard(series: series, subtitle: series.tags.prefix(3).joined(separator: " · "))
-                                }
-                                .buttonStyle(PressStyle())
-                                .accessibilityIdentifier("card.\(series.id)")
-                                .onAppear {
-                                    if series.id == model.items.last?.id {
-                                        Task { await model.loadMore() }
-                                    }
-                                }
-                            }
-                        }
-                        .padding(.horizontal, Metrics.pagePadding)
-                        if model.loading {
-                            LoadingView()
+    @ViewBuilder
+    private func grid(columns: Int) -> some View {
+        if model.items.isEmpty {
+            if let message = model.errorMessage {
+                ErrorRetryView(message: message) {
+                    Task { await model.reload() }
+                }
+            } else if model.loading {
+                LoadingView(text: "正在加载…")
+            } else {
+                EmptyHint(text: "没有符合条件的剧集", systemImage: "film")
+            }
+        } else {
+            posterGrid(columns: columns) {
+                ForEach(model.items) { series in
+                    NavigationLink(value: series) {
+                        SeriesCard(series: series)
+                    }
+                    .buttonStyle(PressStyle())
+                    .accessibilityIdentifier("card.\(series.id)")
+                    .onAppear {
+                        // 滑到最后一张时自动接下一页
+                        if series.id == model.items.last?.id {
+                            Task { await model.loadMore() }
                         }
                     }
                 }
-                .padding(.vertical, 12)
             }
-            .refreshable { await model.reload() }
+            .padding(.horizontal, Metrics.pagePadding)
+            footer
+        }
+    }
+
+    @ViewBuilder
+    private var footer: some View {
+        if model.loadingMore {
+            LoadingView()
+        } else if model.more {
+            Button {
+                Task { await model.loadMore() }
+            } label: {
+                Text("加载更多")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundColor(Palette.textSecondary)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 10)
+                    .background(Capsule().fill(Palette.raised))
+            }
+            .buttonStyle(PressStyle())
+            .frame(maxWidth: .infinity)
+            .padding(.top, 4)
         }
     }
 }

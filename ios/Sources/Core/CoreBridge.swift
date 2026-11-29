@@ -88,9 +88,9 @@ extension CoreAPI {
         try CoreCodec.decode(T.self, from: try await raw(action, params), action: action)
     }
 
-    func cached<T: Decodable>(_ action: String, _ params: [String: Any] = [:]) -> T? {
+    func cached<T: Decodable>(_ action: String, _ params: [String: Any] = [:], as type: T.Type) -> T? {
         guard let raw = cachedRaw(action, params) else { return nil }
-        return try? CoreCodec.decode(T.self, from: raw, action: action)
+        return try? CoreCodec.decode(type, from: raw, action: action)
     }
 
     // MARK: 内容

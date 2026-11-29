@@ -45,7 +45,7 @@ struct RootView: View {
         }
         .animation(.easeInOut(duration: 0.22), value: app.toast)
         .fullScreenCover(item: $app.playback) { request in
-            PlayerView(request: request)
+            PlayerView(request: request, api: app.api)
                 .environmentObject(app)
         }
         .task {

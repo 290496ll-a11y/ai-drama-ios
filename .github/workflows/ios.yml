@@ -27,14 +27,23 @@ jobs:
           rustc --version
           cargo --version
 
-      - name: 缓存核心编译产物
-        uses: actions/cache@v4
+      - name: 恢复核心编译缓存
+        id: core-cache
+        uses: actions/cache/restore@v4
         with:
           path: native/lvguo-core/target
           key: core-v1-${{ runner.arch }}-${{ hashFiles('native/lvguo-core/**', 'scripts/build-core.sh') }}
 
       - name: 编译 lvguo-core（真机 + 模拟器）
         run: ./scripts/build-core.sh
+
+      # 编完立刻存缓存：后面测试或归档失败也不至于下一轮从头编核心
+      - name: 保存核心编译缓存
+        if: steps.core-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: native/lvguo-core/target
+          key: core-v1-${{ runner.arch }}-${{ hashFiles('native/lvguo-core/**', 'scripts/build-core.sh') }}
 
       - name: 安装 XcodeGen
         run: brew install xcodegen

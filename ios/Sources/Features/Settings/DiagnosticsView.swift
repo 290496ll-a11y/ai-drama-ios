@@ -89,13 +89,13 @@ final class DiagnosticsRunner: ObservableObject {
             return "“总裁” \(result.items.count) 条"
         }
         await step("详情") {
-            guard !seriesId else { throw CoreError.callFailed("首页没有返回剧集，无法测试详情") }
+            guard !seriesId.isEmpty else { throw CoreError.callFailed("首页没有返回剧集，无法测试详情") }
             let response = try await api.detail(id: seriesId)
             if let episode = response.detail.episodes.first { episodeVid = episode.vid }
             return "《\(response.detail.title)》共 \(response.detail.episodes.count) 集"
         }
         await step("取流") {
-            guard !episodeVid else { throw CoreError.callFailed("没有可测试的分集") }
+            guard !episodeVid.isEmpty else { throw CoreError.callFailed("没有可测试的分集") }
             let info = try await api.play(vid: episodeVid, quality: "720p")
             mediaURL = URL(string: info.mediaUrl)
             return "清晰度 \(info.definition) · \(info.width)×\(info.height) · 档位 \(info.gears.map(\.definition).joined(separator: " / "))"
@@ -105,7 +105,7 @@ final class DiagnosticsRunner: ObservableObject {
             return try await Self.probePlayback(url: url)
         }
         await step("弹幕") {
-            guard !seriesId, !episodeVid else { throw CoreError.callFailed("没有可测试的分集") }
+            guard !seriesId.isEmpty, !episodeVid.isEmpty else { throw CoreError.callFailed("没有可测试的分集") }
             let page = try await api.danmaku(seriesId: seriesId, vid: episodeVid)
             return "\(page.items.count) 条（未登录时平台只下发少量）"
         }

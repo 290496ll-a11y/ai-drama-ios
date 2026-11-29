@@ -29,7 +29,7 @@ final class ScreenshotTour: XCTestCase {
 
     private func snap(_ name: String) {
         let screenshot = XCUIScreen.main.screenshot()
-        try? screenshot.pngRepresentation?.write(to: shotDir.appendingPathComponent(name + ".png"))
+        try? screenshot.pngRepresentation.write(to: shotDir.appendingPathComponent(name + ".png"))
         let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = name
         attachment.lifetime = .keepAlways

@@ -17,9 +17,7 @@ App 本体（全部页面 + 自绘播放器）已写完，在 CI 上**编译通�
 
 ## 现在卡在哪（按优先级）
 
-1. **UI 测试 target 编译**。第三轮 CI 报 `ios/UITests/ScreenshotTour.swift:21: cannot find type 'XCUIQuery' in scope`——同一个文件里 `XCUIApplication` / `XCUIElement` 都找得到，原因没查明。这次提交已改成不显式写这个类型名，是否解决要看下一轮 CI。如果还报：
-   - 先看 XcodeGen 生成的 UI 测试 target 配置全不全：`xcodegen -s ios/project.yml && grep -n "TEST_TARGET_NAME\|USES_XCTRUNNER" ios/AiDrama.xcodeproj/project.pbxproj`
-   - 实在不行先在 `ios/project.yml` 的 scheme `test.targets` 里暂时摘掉 `AiDramaUITests`，让流水线先绿，再回头查
+1. **UI 测试 target 编译**（已修两处，待确认）。第三轮 CI 报 `ios/UITests/ScreenshotTour.swift: cannot find type 'XCUIQuery' in scope`，改成不显式写这个类型名后该错误消失；第四轮露出下一处 `pngRepresentation?.write` 多了一个 `?`（这个 SDK 里它不是可选类型），已去掉。再报错就按同样的办法逐个修——这个 target 的报错是一次只露一个。如果卡在 `XCUIQuery` 上：先看 XcodeGen 生成的 UI 测试 target 配置全不全（`xcodegen -s ios/project.yml && grep -n "TEST_TARGET_NAME\|USES_XCTRUNNER" ios/AiDrama.xcodeproj/project.pbxproj`），或先在 `ios/project.yml` 的 scheme `test.targets` 里暂时摘掉 `AiDramaUITests` 让流水线先绿。
 2. **界面走查截图一张都还没看过**。前三轮都卡在编译。拿到 `screenshots` 产物后逐张看排版（首页 / 详情 / 播放器 / 设置 / 我的 / 搜索），这是下一步的主要工作——界面好坏只能靠眼睛。
 3. **真实核心在 CI 模拟器里的冒烟结果未知**。GitHub 的 Mac 在美国，红果接口放不放行不确定。看 `screenshots` 里的 `diag.json`，10 个步骤各自有 `ok` 和 `detail`。
 4. **真机零验证**。播放链路（AVPlayer 播核心起的 `127.0.0.1` 解密流、h265 解码、上下滑换集）只在电脑上验证到"取流成功、解密出标准 MP4"，没在 iPhone 上跑过。装上后白屏或播不了：**我的 → 齿轮 → 运行诊断 → 复制结果**，报告里会写明是哪一步坏了。

@@ -8,6 +8,7 @@ struct AiDramaApp: App {
         WindowGroup {
             HomeView()
                 .environmentObject(model)
+                .preferredColorScheme(.dark)
         }
     }
 }

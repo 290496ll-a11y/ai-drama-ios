@@ -1,0 +1,1418 @@
+{
+ "data": {
+  "boards": [
+   {
+    "groups": [
+     {
+      "items": [
+       {
+        "id": "gender_female",
+        "label": "女频"
+       },
+       {
+        "id": "gender_male",
+        "label": "男频"
+       }
+      ],
+      "name": "综合"
+     },
+     {
+      "items": [
+       {
+        "id": "cate_11",
+        "label": "乡村"
+       },
+       {
+        "id": "cate_127",
+        "label": "职场"
+       },
+       {
+        "id": "cate_390",
+        "label": "民国"
+       },
+       {
+        "id": "cate_4",
+        "label": "校园"
+       },
+       {
+        "id": "cate_273",
+        "label": "历史古代"
+       },
+       {
+        "id": "cate_308",
+        "label": "古装"
+       }
+      ],
+      "name": "时代背景"
+     },
+     {
+      "items": [
+       {
+        "id": "cate_1051",
+        "label": "打脸虐渣"
+       },
+       {
+        "id": "cate_739",
+        "label": "逆袭"
+       },
+       {
+        "id": "cate_261",
+        "label": "都市日常"
+       },
+       {
+        "id": "cate_266",
+        "label": "马甲"
+       },
+       {
+        "id": "cate_1048",
+        "label": "女性成长"
+       },
+       {
+        "id": "cate_36",
+        "label": "重生"
+       },
+       {
+        "id": "cate_37",
+        "label": "穿越"
+       },
+       {
+        "id": "cate_19",
+        "label": "系统"
+       },
+       {
+        "id": "cate_1024",
+        "label": "家庭伦理"
+       },
+       {
+        "id": "cate_1040",
+        "label": "亲情"
+       },
+       {
+        "id": "cate_1041",
+        "label": "奇幻脑洞"
+       },
+       {
+        "id": "cate_316",
+        "label": "剧情"
+       },
+       {
+        "id": "cate_1020",
+        "label": "奇幻爱情"
+       },
+       {
+        "id": "cate_466",
+        "label": "闪婚"
+       },
+       {
+        "id": "cate_1050",
+        "label": "暗恋成真"
+       },
+       {
+        "id": "cate_439",
+        "label": "古风爱情"
+       },
+       {
+        "id": "cate_382",
+        "label": "穿书"
+       },
+       {
+        "id": "cate_475",
+        "label": "破镜重圆"
+       },
+       {
+        "id": "cate_1038",
+        "label": "战神归来"
+       },
+       {
+        "id": "cate_842",
+        "label": "追妻"
+       },
+       {
+        "id": "cate_3",
+        "label": "现代言情"
+       },
+       {
+        "id": "cate_1053",
+        "label": "豪门恩怨"
+       },
+       {
+        "id": "cate_598",
+        "label": "异能"
+       },
+       {
+        "id": "cate_1013",
+        "label": "玄幻仙侠"
+       },
+       {
+        "id": "cate_1007",
+        "label": "传承觉醒"
+       },
+       {
+        "id": "cate_1008",
+        "label": "虐恋"
+       },
+       {
+        "id": "cate_1047",
+        "label": "古风权谋"
+       },
+       {
+        "id": "cate_1022",
+        "label": "年代爱情"
+       },
+       {
+        "id": "cate_303",
+        "label": "喜剧"
+       },
+       {
+        "id": "cate_1044",
+        "label": "赘婿逆袭"
+       },
+       {
+        "id": "cate_43",
+        "label": "娱乐圈"
+       },
+       {
+        "id": "cate_1043",
+        "label": "无敌神医"
+       },
+       {
+        "id": "cate_165",
+        "label": "悬疑推理"
+       },
+       {
+        "id": "cate_395",
+        "label": "现言甜宠"
+       },
+       {
+        "id": "cate_1039",
+        "label": "都市修仙"
+       }
+      ],
+      "name": "主题情节"
+     },
+     {
+      "items": [
+       {
+        "id": "cate_760",
+        "label": "大女主"
+       },
+       {
+        "id": "cate_28",
+        "label": "萌宝"
+       },
+       {
+        "id": "cate_1010",
+        "label": "小人物"
+       },
+       {
+        "id": "cate_20",
+        "label": "神豪"
+       },
+       {
+        "id": "cate_1045",
+        "label": "强者回归"
+       },
+       {
+        "id": "cate_844",
+        "label": "真假千金"
+       },
+       {
+        "id": "cate_1052",
+        "label": "欢喜冤家"
+       },
+       {
+        "id": "cate_1049",
+        "label": "强强联合"
+       },
+       {
+        "id": "cate_1046",
+        "label": "天下无敌"
+       },
+       {
+        "id": "cate_387",
+        "label": "青梅竹马"
+       },
+       {
+        "id": "cate_85",
+        "label": "王妃"
+       },
+       {
+        "id": "cate_378",
+        "label": "女帝"
+       },
+       {
+        "id": "cate_901",
+        "label": "龙王"
+       },
+       {
+        "id": "cate_84",
+        "label": "皇后"
+       },
+       {
+        "id": "cate_470",
+        "label": "替身"
+       },
+       {
+        "id": "cate_737",
+        "label": "大叔"
+       },
+       {
+        "id": "cate_845",
+        "label": "高手下山"
+       },
+       {
+        "id": "cate_94",
+        "label": "团宠"
+       }
+      ],
+      "name": "角色设定"
+     }
+    ],
+    "id": "ranklist_hot_sc",
+    "label": "推荐榜"
+   },
+   {
+    "groups": [
+     {
+      "items": [
+       {
+        "id": "gender_female",
+        "label": "女频"
+       },
+       {
+        "id": "gender_male",
+        "label": "男频"
+       }
+      ],
+      "name": "综合"
+     },
+     {
+      "items": [
+       {
+        "id": "cate_11",
+        "label": "乡村"
+       },
+       {
+        "id": "cate_127",
+        "label": "职场"
+       },
+       {
+        "id": "cate_390",
+        "label": "民国"
+       },
+       {
+        "id": "cate_4",
+        "label": "校园"
+       },
+       {
+        "id": "cate_273",
+        "label": "历史古代"
+       },
+       {
+        "id": "cate_308",
+        "label": "古装"
+       }
+      ],
+      "name": "时代背景"
+     },
+     {
+      "items": [
+       {
+        "id": "cate_1051",
+        "label": "打脸虐渣"
+       },
+       {
+        "id": "cate_739",
+        "label": "逆袭"
+       },
+       {
+        "id": "cate_261",
+        "label": "都市日常"
+       },
+       {
+        "id": "cate_266",
+        "label": "马甲"
+       },
+       {
+        "id": "cate_1048",
+        "label": "女性成长"
+       },
+       {
+        "id": "cate_36",
+        "label": "重生"
+       },
+       {
+        "id": "cate_37",
+        "label": "穿越"
+       },
+       {
+        "id": "cate_19",
+        "label": "系统"
+       },
+       {
+        "id": "cate_1024",
+        "label": "家庭伦理"
+       },
+       {
+        "id": "cate_1040",
+        "label": "亲情"
+       },
+       {
+        "id": "cate_1041",
+        "label": "奇幻脑洞"
+       },
+       {
+        "id": "cate_316",
+        "label": "剧情"
+       },
+       {
+        "id": "cate_1020",
+        "label": "奇幻爱情"
+       },
+       {
+        "id": "cate_466",
+        "label": "闪婚"
+       },
+       {
+        "id": "cate_1050",
+        "label": "暗恋成真"
+       },
+       {
+        "id": "cate_439",
+        "label": "古风爱情"
+       },
+       {
+        "id": "cate_382",
+        "label": "穿书"
+       },
+       {
+        "id": "cate_475",
+        "label": "破镜重圆"
+       },
+       {
+        "id": "cate_1038",
+        "label": "战神归来"
+       },
+       {
+        "id": "cate_842",
+        "label": "追妻"
+       },
+       {
+        "id": "cate_3",
+        "label": "现代言情"
+       },
+       {
+        "id": "cate_1053",
+        "label": "豪门恩怨"
+       },
+       {
+        "id": "cate_598",
+        "label": "异能"
+       },
+       {
+        "id": "cate_1013",
+        "label": "玄幻仙侠"
+       },
+       {
+        "id": "cate_1007",
+        "label": "传承觉醒"
+       },
+       {
+        "id": "cate_1008",
+        "label": "虐恋"
+       },
+       {
+        "id": "cate_1047",
+        "label": "古风权谋"
+       },
+       {
+        "id": "cate_1022",
+        "label": "年代爱情"
+       },
+       {
+        "id": "cate_303",
+        "label": "喜剧"
+       },
+       {
+        "id": "cate_1044",
+        "label": "赘婿逆袭"
+       },
+       {
+        "id": "cate_43",
+        "label": "娱乐圈"
+       },
+       {
+        "id": "cate_1043",
+        "label": "无敌神医"
+       },
+       {
+        "id": "cate_165",
+        "label": "悬疑推理"
+       },
+       {
+        "id": "cate_395",
+        "label": "现言甜宠"
+       },
+       {
+        "id": "cate_1039",
+        "label": "都市修仙"
+       }
+      ],
+      "name": "主题情节"
+     },
+     {
+      "items": [
+       {
+        "id": "cate_760",
+        "label": "大女主"
+       },
+       {
+        "id": "cate_28",
+        "label": "萌宝"
+       },
+       {
+        "id": "cate_1010",
+        "label": "小人物"
+       },
+       {
+        "id": "cate_20",
+        "label": "神豪"
+       },
+       {
+        "id": "cate_1045",
+        "label": "强者回归"
+       },
+       {
+        "id": "cate_844",
+        "label": "真假千金"
+       },
+       {
+        "id": "cate_1052",
+        "label": "欢喜冤家"
+       },
+       {
+        "id": "cate_1049",
+        "label": "强强联合"
+       },
+       {
+        "id": "cate_1046",
+        "label": "天下无敌"
+       },
+       {
+        "id": "cate_387",
+        "label": "青梅竹马"
+       },
+       {
+        "id": "cate_85",
+        "label": "王妃"
+       },
+       {
+        "id": "cate_378",
+        "label": "女帝"
+       },
+       {
+        "id": "cate_901",
+        "label": "龙王"
+       },
+       {
+        "id": "cate_84",
+        "label": "皇后"
+       },
+       {
+        "id": "cate_470",
+        "label": "替身"
+       },
+       {
+        "id": "cate_737",
+        "label": "大叔"
+       },
+       {
+        "id": "cate_845",
+        "label": "高手下山"
+       },
+       {
+        "id": "cate_94",
+        "label": "团宠"
+       }
+      ],
+      "name": "角色设定"
+     }
+    ],
+    "id": "ranklist_hot_play_sc",
+    "label": "热播榜"
+   },
+   {
+    "groups": [
+     {
+      "items": [
+       {
+        "id": "gender_female",
+        "label": "女频"
+       },
+       {
+        "id": "gender_male",
+        "label": "男频"
+       }
+      ],
+      "name": "综合"
+     },
+     {
+      "items": [
+       {
+        "id": "cate_11",
+        "label": "乡村"
+       },
+       {
+        "id": "cate_273",
+        "label": "历史古代"
+       },
+       {
+        "id": "cate_4",
+        "label": "校园"
+       },
+       {
+        "id": "cate_390",
+        "label": "民国"
+       },
+       {
+        "id": "cate_127",
+        "label": "职场"
+       },
+       {
+        "id": "cate_308",
+        "label": "古装"
+       }
+      ],
+      "name": "时代背景"
+     },
+     {
+      "items": [
+       {
+        "id": "cate_1051",
+        "label": "打脸虐渣"
+       },
+       {
+        "id": "cate_739",
+        "label": "逆袭"
+       },
+       {
+        "id": "cate_316",
+        "label": "剧情"
+       },
+       {
+        "id": "cate_261",
+        "label": "都市日常"
+       },
+       {
+        "id": "cate_36",
+        "label": "重生"
+       },
+       {
+        "id": "cate_1041",
+        "label": "奇幻脑洞"
+       },
+       {
+        "id": "cate_266",
+        "label": "马甲"
+       },
+       {
+        "id": "cate_37",
+        "label": "穿越"
+       },
+       {
+        "id": "cate_19",
+        "label": "系统"
+       },
+       {
+        "id": "cate_1048",
+        "label": "女性成长"
+       },
+       {
+        "id": "cate_303",
+        "label": "喜剧"
+       },
+       {
+        "id": "cate_1020",
+        "label": "奇幻爱情"
+       },
+       {
+        "id": "cate_1013",
+        "label": "玄幻仙侠"
+       },
+       {
+        "id": "cate_439",
+        "label": "古风爱情"
+       },
+       {
+        "id": "cate_1040",
+        "label": "亲情"
+       },
+       {
+        "id": "cate_382",
+        "label": "穿书"
+       },
+       {
+        "id": "cate_466",
+        "label": "闪婚"
+       },
+       {
+        "id": "cate_1050",
+        "label": "暗恋成真"
+       },
+       {
+        "id": "cate_1047",
+        "label": "古风权谋"
+       },
+       {
+        "id": "cate_1024",
+        "label": "家庭伦理"
+       },
+       {
+        "id": "cate_475",
+        "label": "破镜重圆"
+       },
+       {
+        "id": "cate_842",
+        "label": "追妻"
+       },
+       {
+        "id": "cate_1022",
+        "label": "年代爱情"
+       },
+       {
+        "id": "cate_598",
+        "label": "异能"
+       },
+       {
+        "id": "cate_1007",
+        "label": "传承觉醒"
+       },
+       {
+        "id": "cate_1038",
+        "label": "战神归来"
+       },
+       {
+        "id": "cate_1008",
+        "label": "虐恋"
+       },
+       {
+        "id": "cate_1053",
+        "label": "豪门恩怨"
+       },
+       {
+        "id": "cate_43",
+        "label": "娱乐圈"
+       },
+       {
+        "id": "cate_165",
+        "label": "悬疑推理"
+       },
+       {
+        "id": "cate_1044",
+        "label": "赘婿逆袭"
+       },
+       {
+        "id": "cate_1043",
+        "label": "无敌神医"
+       },
+       {
+        "id": "cate_395",
+        "label": "现言甜宠"
+       },
+       {
+        "id": "cate_3",
+        "label": "现代言情"
+       },
+       {
+        "id": "cate_1039",
+        "label": "都市修仙"
+       }
+      ],
+      "name": "主题情节"
+     },
+     {
+      "items": [
+       {
+        "id": "cate_760",
+        "label": "大女主"
+       },
+       {
+        "id": "cate_28",
+        "label": "萌宝"
+       },
+       {
+        "id": "cate_844",
+        "label": "真假千金"
+       },
+       {
+        "id": "cate_1045",
+        "label": "强者回归"
+       },
+       {
+        "id": "cate_1049",
+        "label": "强强联合"
+       },
+       {
+        "id": "cate_1052",
+        "label": "欢喜冤家"
+       },
+       {
+        "id": "cate_1046",
+        "label": "天下无敌"
+       },
+       {
+        "id": "cate_20",
+        "label": "神豪"
+       },
+       {
+        "id": "cate_1010",
+        "label": "小人物"
+       },
+       {
+        "id": "cate_85",
+        "label": "王妃"
+       },
+       {
+        "id": "cate_387",
+        "label": "青梅竹马"
+       },
+       {
+        "id": "cate_378",
+        "label": "女帝"
+       },
+       {
+        "id": "cate_84",
+        "label": "皇后"
+       },
+       {
+        "id": "cate_737",
+        "label": "大叔"
+       },
+       {
+        "id": "cate_470",
+        "label": "替身"
+       },
+       {
+        "id": "cate_901",
+        "label": "龙王"
+       }
+      ],
+      "name": "角色设定"
+     }
+    ],
+    "id": "ranklist_prestige",
+    "label": "臻果榜"
+   },
+   {
+    "groups": [],
+    "id": "ranklist_subscribe",
+    "label": "预约榜"
+   },
+   {
+    "groups": [
+     {
+      "items": [
+       {
+        "id": "gender_female",
+        "label": "女频"
+       },
+       {
+        "id": "gender_male",
+        "label": "男频"
+       }
+      ],
+      "name": "综合"
+     },
+     {
+      "items": [
+       {
+        "id": "cate_316",
+        "label": "剧情"
+       },
+       {
+        "id": "cate_261",
+        "label": "都市日常"
+       },
+       {
+        "id": "cate_739",
+        "label": "逆袭"
+       }
+      ],
+      "name": "主题情节"
+     }
+    ],
+    "id": "ranklist_new_rank_sc",
+    "label": "新剧榜"
+   },
+   {
+    "groups": [],
+    "id": "ranklist_hot_search_sc",
+    "label": "热搜榜"
+   },
+   {
+    "groups": [],
+    "id": "ranklist_chase_update",
+    "label": "追更榜"
+   },
+   {
+    "groups": [
+     {
+      "items": [
+       {
+        "id": "gender_female",
+        "label": "女频"
+       },
+       {
+        "id": "gender_male",
+        "label": "男频"
+       }
+      ],
+      "name": "综合"
+     },
+     {
+      "items": [
+       {
+        "id": "cate_11",
+        "label": "乡村"
+       },
+       {
+        "id": "cate_127",
+        "label": "职场"
+       },
+       {
+        "id": "cate_390",
+        "label": "民国"
+       },
+       {
+        "id": "cate_4",
+        "label": "校园"
+       },
+       {
+        "id": "cate_273",
+        "label": "历史古代"
+       },
+       {
+        "id": "cate_308",
+        "label": "古装"
+       }
+      ],
+      "name": "时代背景"
+     },
+     {
+      "items": [
+       {
+        "id": "cate_1051",
+        "label": "打脸虐渣"
+       },
+       {
+        "id": "cate_739",
+        "label": "逆袭"
+       },
+       {
+        "id": "cate_261",
+        "label": "都市日常"
+       },
+       {
+        "id": "cate_266",
+        "label": "马甲"
+       },
+       {
+        "id": "cate_1048",
+        "label": "女性成长"
+       },
+       {
+        "id": "cate_36",
+        "label": "重生"
+       },
+       {
+        "id": "cate_37",
+        "label": "穿越"
+       },
+       {
+        "id": "cate_19",
+        "label": "系统"
+       },
+       {
+        "id": "cate_1024",
+        "label": "家庭伦理"
+       },
+       {
+        "id": "cate_1040",
+        "label": "亲情"
+       },
+       {
+        "id": "cate_1041",
+        "label": "奇幻脑洞"
+       },
+       {
+        "id": "cate_316",
+        "label": "剧情"
+       },
+       {
+        "id": "cate_1020",
+        "label": "奇幻爱情"
+       },
+       {
+        "id": "cate_466",
+        "label": "闪婚"
+       },
+       {
+        "id": "cate_1050",
+        "label": "暗恋成真"
+       },
+       {
+        "id": "cate_439",
+        "label": "古风爱情"
+       },
+       {
+        "id": "cate_382",
+        "label": "穿书"
+       },
+       {
+        "id": "cate_475",
+        "label": "破镜重圆"
+       },
+       {
+        "id": "cate_1038",
+        "label": "战神归来"
+       },
+       {
+        "id": "cate_842",
+        "label": "追妻"
+       },
+       {
+        "id": "cate_3",
+        "label": "现代言情"
+       },
+       {
+        "id": "cate_1053",
+        "label": "豪门恩怨"
+       },
+       {
+        "id": "cate_598",
+        "label": "异能"
+       },
+       {
+        "id": "cate_1007",
+        "label": "传承觉醒"
+       },
+       {
+        "id": "cate_1008",
+        "label": "虐恋"
+       },
+       {
+        "id": "cate_1013",
+        "label": "玄幻仙侠"
+       },
+       {
+        "id": "cate_1047",
+        "label": "古风权谋"
+       },
+       {
+        "id": "cate_1022",
+        "label": "年代爱情"
+       },
+       {
+        "id": "cate_303",
+        "label": "喜剧"
+       },
+       {
+        "id": "cate_1044",
+        "label": "赘婿逆袭"
+       },
+       {
+        "id": "cate_43",
+        "label": "娱乐圈"
+       },
+       {
+        "id": "cate_1043",
+        "label": "无敌神医"
+       },
+       {
+        "id": "cate_165",
+        "label": "悬疑推理"
+       },
+       {
+        "id": "cate_395",
+        "label": "现言甜宠"
+       },
+       {
+        "id": "cate_1039",
+        "label": "都市修仙"
+       }
+      ],
+      "name": "主题情节"
+     },
+     {
+      "items": [
+       {
+        "id": "cate_760",
+        "label": "大女主"
+       },
+       {
+        "id": "cate_28",
+        "label": "萌宝"
+       },
+       {
+        "id": "cate_1010",
+        "label": "小人物"
+       },
+       {
+        "id": "cate_20",
+        "label": "神豪"
+       },
+       {
+        "id": "cate_1045",
+        "label": "强者回归"
+       },
+       {
+        "id": "cate_844",
+        "label": "真假千金"
+       },
+       {
+        "id": "cate_1052",
+        "label": "欢喜冤家"
+       },
+       {
+        "id": "cate_1049",
+        "label": "强强联合"
+       },
+       {
+        "id": "cate_1046",
+        "label": "天下无敌"
+       },
+       {
+        "id": "cate_387",
+        "label": "青梅竹马"
+       },
+       {
+        "id": "cate_85",
+        "label": "王妃"
+       },
+       {
+        "id": "cate_378",
+        "label": "女帝"
+       },
+       {
+        "id": "cate_901",
+        "label": "龙王"
+       },
+       {
+        "id": "cate_84",
+        "label": "皇后"
+       },
+       {
+        "id": "cate_470",
+        "label": "替身"
+       },
+       {
+        "id": "cate_737",
+        "label": "大叔"
+       },
+       {
+        "id": "cate_845",
+        "label": "高手下山"
+       },
+       {
+        "id": "cate_94",
+        "label": "团宠"
+       }
+      ],
+      "name": "角色设定"
+     }
+    ],
+    "id": "ranklist_must_watch",
+    "label": "必看榜"
+   },
+   {
+    "groups": [
+     {
+      "items": [
+       {
+        "id": "gender_female",
+        "label": "女频"
+       },
+       {
+        "id": "gender_male",
+        "label": "男频"
+       }
+      ],
+      "name": "综合"
+     },
+     {
+      "items": [
+       {
+        "id": "cate_11",
+        "label": "乡村"
+       },
+       {
+        "id": "cate_127",
+        "label": "职场"
+       },
+       {
+        "id": "cate_390",
+        "label": "民国"
+       },
+       {
+        "id": "cate_4",
+        "label": "校园"
+       },
+       {
+        "id": "cate_273",
+        "label": "历史古代"
+       },
+       {
+        "id": "cate_308",
+        "label": "古装"
+       }
+      ],
+      "name": "时代背景"
+     },
+     {
+      "items": [
+       {
+        "id": "cate_1051",
+        "label": "打脸虐渣"
+       },
+       {
+        "id": "cate_739",
+        "label": "逆袭"
+       },
+       {
+        "id": "cate_261",
+        "label": "都市日常"
+       },
+       {
+        "id": "cate_266",
+        "label": "马甲"
+       },
+       {
+        "id": "cate_1048",
+        "label": "女性成长"
+       },
+       {
+        "id": "cate_36",
+        "label": "重生"
+       },
+       {
+        "id": "cate_37",
+        "label": "穿越"
+       },
+       {
+        "id": "cate_19",
+        "label": "系统"
+       },
+       {
+        "id": "cate_1024",
+        "label": "家庭伦理"
+       },
+       {
+        "id": "cate_1040",
+        "label": "亲情"
+       },
+       {
+        "id": "cate_1041",
+        "label": "奇幻脑洞"
+       },
+       {
+        "id": "cate_316",
+        "label": "剧情"
+       },
+       {
+        "id": "cate_1020",
+        "label": "奇幻爱情"
+       },
+       {
+        "id": "cate_466",
+        "label": "闪婚"
+       },
+       {
+        "id": "cate_1050",
+        "label": "暗恋成真"
+       },
+       {
+        "id": "cate_439",
+        "label": "古风爱情"
+       },
+       {
+        "id": "cate_382",
+        "label": "穿书"
+       },
+       {
+        "id": "cate_475",
+        "label": "破镜重圆"
+       },
+       {
+        "id": "cate_1038",
+        "label": "战神归来"
+       },
+       {
+        "id": "cate_842",
+        "label": "追妻"
+       },
+       {
+        "id": "cate_3",
+        "label": "现代言情"
+       },
+       {
+        "id": "cate_1053",
+        "label": "豪门恩怨"
+       },
+       {
+        "id": "cate_598",
+        "label": "异能"
+       },
+       {
+        "id": "cate_1013",
+        "label": "玄幻仙侠"
+       },
+       {
+        "id": "cate_1007",
+        "label": "传承觉醒"
+       },
+       {
+        "id": "cate_1008",
+        "label": "虐恋"
+       },
+       {
+        "id": "cate_1047",
+        "label": "古风权谋"
+       },
+       {
+        "id": "cate_1022",
+        "label": "年代爱情"
+       },
+       {
+        "id": "cate_303",
+        "label": "喜剧"
+       },
+       {
+        "id": "cate_1044",
+        "label": "赘婿逆袭"
+       },
+       {
+        "id": "cate_43",
+        "label": "娱乐圈"
+       },
+       {
+        "id": "cate_1043",
+        "label": "无敌神医"
+       },
+       {
+        "id": "cate_165",
+        "label": "悬疑推理"
+       },
+       {
+        "id": "cate_395",
+        "label": "现言甜宠"
+       },
+       {
+        "id": "cate_1039",
+        "label": "都市修仙"
+       }
+      ],
+      "name": "主题情节"
+     },
+     {
+      "items": [
+       {
+        "id": "cate_760",
+        "label": "大女主"
+       },
+       {
+        "id": "cate_28",
+        "label": "萌宝"
+       },
+       {
+        "id": "cate_1010",
+        "label": "小人物"
+       },
+       {
+        "id": "cate_20",
+        "label": "神豪"
+       },
+       {
+        "id": "cate_1045",
+        "label": "强者回归"
+       },
+       {
+        "id": "cate_844",
+        "label": "真假千金"
+       },
+       {
+        "id": "cate_1052",
+        "label": "欢喜冤家"
+       },
+       {
+        "id": "cate_1049",
+        "label": "强强联合"
+       },
+       {
+        "id": "cate_1046",
+        "label": "天下无敌"
+       },
+       {
+        "id": "cate_387",
+        "label": "青梅竹马"
+       },
+       {
+        "id": "cate_85",
+        "label": "王妃"
+       },
+       {
+        "id": "cate_378",
+        "label": "女帝"
+       },
+       {
+        "id": "cate_901",
+        "label": "龙王"
+       },
+       {
+        "id": "cate_84",
+        "label": "皇后"
+       },
+       {
+        "id": "cate_470",
+        "label": "替身"
+       },
+       {
+        "id": "cate_737",
+        "label": "大叔"
+       },
+       {
+        "id": "cate_845",
+        "label": "高手下山"
+       },
+       {
+        "id": "cate_94",
+        "label": "团宠"
+       }
+      ],
+      "name": "角色设定"
+     }
+    ],
+    "id": "ranklist_followed",
+    "label": "收藏榜"
+   }
+  ],
+  "types": [
+   {
+    "id": "all",
+    "label": "全部"
+   },
+   {
+    "id": "comic_series_rank",
+    "label": "漫剧"
+   },
+   {
+    "id": "human",
+    "label": "真人剧"
+   },
+   {
+    "id": "ai_playlet",
+    "label": "AI剧"
+   }
+  ]
+ },
+ "ok": true
+}

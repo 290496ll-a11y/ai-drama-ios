@@ -1,0 +1,47 @@
+{
+ "data": {
+  "definition": "720p",
+  "gears": [
+   {
+    "codec": "h265",
+    "definition": "360p",
+    "height": 640,
+    "size": 5889097,
+    "width": 360
+   },
+   {
+    "codec": "h265",
+    "definition": "480p",
+    "height": 854,
+    "size": 8501898,
+    "width": 480
+   },
+   {
+    "codec": "h265",
+    "definition": "540p",
+    "height": 960,
+    "size": 9697402,
+    "width": 540
+   },
+   {
+    "codec": "h265",
+    "definition": "720p",
+    "height": 1280,
+    "size": 11022406,
+    "width": 720
+   },
+   {
+    "codec": "h265",
+    "definition": "1080p",
+    "height": 1920,
+    "size": 21586924,
+    "width": 1080
+   }
+  ],
+  "height": 720,
+  "localFile": null,
+  "mediaUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+  "width": 1280
+ },
+ "ok": true
+}

@@ -27,6 +27,7 @@ targets:
         UILaunchScreen: {}
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+          NSAllowsArbitraryLoads: true
         ITSAppUsesNonExemptEncryption: false
 schemes:
   AiDrama:

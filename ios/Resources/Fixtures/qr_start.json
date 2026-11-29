@@ -1,0 +1,9 @@
+{
+ "ok": true,
+ "data": {
+  "token": "fixture",
+  "qr": "",
+  "expiresAt": 0,
+  "open": ""
+ }
+}

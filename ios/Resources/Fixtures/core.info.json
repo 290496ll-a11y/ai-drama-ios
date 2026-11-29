@@ -1,0 +1,20 @@
+{
+ "ok": true,
+ "data": {
+  "abiVersion": 1,
+  "appVersion": "1.1.1",
+  "capabilities": {
+   "desktop": false,
+   "download": false,
+   "nativePlayer": false,
+   "gpuShaders": false,
+   "coreUpdate": false,
+   "coreVersion": "1.1.1",
+   "target": "fixture"
+  },
+  "dataDir": "",
+  "mediaBaseUrl": "http://127.0.0.1:1",
+  "target": "fixture",
+  "version": "1.1.1"
+ }
+}

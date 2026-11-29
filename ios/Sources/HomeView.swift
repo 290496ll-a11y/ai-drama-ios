@@ -4,20 +4,26 @@ struct FeedItem: Identifiable, Hashable {
     let id: String
     let title: String
     let vid: String?
+    let cover: String?
 }
 
-/// 把核心返回的任意结构里能用的条目挖出来（骨架期先不依赖精确 schema）
+/// 把核心返回的任意结构里能用的条目挖出来（骨架期不依赖精确 schema，字段名做多路猜测）
 enum FeedExtractor {
+    static let coverKeys = ["cover", "cover_url", "coverUrl", "thumb", "thumbnail",
+                            "img", "image", "pic", "vertical_url", "poster"]
+
     static func items(in node: Any, requireVid: Bool = false) -> [FeedItem] {
         var out: [FeedItem] = []
+        var seen = Set<String>()
         walk(node) { entry in
             let id = str(entry["id"]) ?? str(entry["seriesId"]) ?? ""
             let title = str(entry["title"]) ?? str(entry["name"]) ?? ""
-            guard !id.isEmpty, !title.isEmpty else { return }
+            guard !id.isEmpty, !title.isEmpty, !seen.contains(id) else { return }
             let vid = str(entry["vid"]) ?? str(entry["epVid"])
             if requireVid && vid == nil { return }
-            guard !out.contains(where: { $0.id == id }) else { return }
-            out.append(FeedItem(id: id, title: title, vid: vid))
+            let cover = coverKeys.lazy.compactMap { str(entry[$0]) }.first { $0.hasPrefix("http") }
+            seen.insert(id)
+            out.append(FeedItem(id: id, title: title, vid: vid, cover: cover))
         }
         return out
     }
@@ -40,8 +46,60 @@ enum FeedExtractor {
     }
 }
 
+// MARK: - 封面卡片
+
+struct CoverCard: View {
+    let item: FeedItem
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            poster
+                .frame(height: 150)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+            Text(item.title)
+                .font(.system(size: 12, weight: .medium))
+                .lineLimit(2)
+                .foregroundColor(.white)
+                .multilineTextAlignment(.leading)
+        }
+    }
+
+    @ViewBuilder
+    private var poster: some View {
+        if let c = item.cover, let url = URL(string: c) {
+            AsyncImage(url: url) { phase in
+                if let img = phase.image {
+                    img.resizable().scaledToFill()
+                } else {
+                    placeholder
+                }
+            }
+        } else {
+            placeholder
+        }
+    }
+
+    private var placeholder: some View {
+        ZStack {
+            LinearGradient(colors: [.indigo.opacity(0.4), .purple.opacity(0.3)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            Image(systemName: "film")
+                .font(.title2)
+                .foregroundColor(.white.opacity(0.3))
+        }
+    }
+}
+
+// MARK: - 首页
+
+enum HomeTab: String, CaseIterable {
+    case recommend = "推荐"
+    case rank = "排行"
+}
+
 struct HomeView: View {
     @EnvironmentObject var model: CoreModel
+    @State private var tab: HomeTab = .recommend
     @State private var items: [FeedItem] = []
     @State private var loading = false
     @State private var diagText = ""
@@ -50,7 +108,7 @@ struct HomeView: View {
         NavigationStack {
             Group {
                 if model.ready {
-                    list
+                    board
                 } else {
                     VStack(spacing: 12) {
                         ProgressView()
@@ -60,7 +118,8 @@ struct HomeView: View {
                     }
                 }
             }
-            .navigationTitle("漫剧")
+            .navigationTitle("AiDrama")
+            .preferredColorScheme(.dark)
             .refreshable { await reload() }
         }
         .task {
@@ -71,33 +130,55 @@ struct HomeView: View {
                 Task { await reload() }
             }
         }
+        .onChange(of: tab) { _ in
+            Task { await reload() }
+        }
     }
 
-    private var list: some View {
-        List(items) { item in
-            NavigationLink(value: item) {
-                Text(item.title).lineLimit(1)
+    private var board: some View {
+        VStack(spacing: 10) {
+            Picker("板块", selection: $tab) {
+                ForEach(HomeTab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
-        }
-        .navigationDestination(for: FeedItem.self) { item in
-            DetailView(item: item)
-        }
-        .overlay {
+            .pickerStyle(.segmented)
+            .padding(.horizontal, 12)
+
             if items.isEmpty {
-                VStack(spacing: 8) {
-                    Text(loading ? "加载中…" : "下拉刷新试试")
-                        .foregroundColor(.secondary)
-                    if !diagText.isEmpty {
-                        Text(diagText)
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundColor(.red)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(8)
-                            .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 8))
+                emptyState
+            } else {
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 105), spacing: 12)], spacing: 14) {
+                        ForEach(items) { item in
+                            NavigationLink(value: item) {
+                                CoverCard(item: item)
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 20)
                 }
-                .padding()
             }
+        }
+    }
+
+    private var emptyState: some View {
+        ScrollView {
+            VStack(spacing: 10) {
+                Text(loading ? "加载中…" : "下拉刷新试试")
+                    .foregroundColor(.secondary)
+                    .padding(.top, 40)
+                if !diagText.isEmpty {
+                    Text(diagText)
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundColor(.red)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -106,14 +187,12 @@ struct HomeView: View {
         loading = true
         defer { loading = false }
         diagText = ""
-        let home = await Lvguo.bg { Lvguo.call("home") }
-        var parsed = FeedExtractor.items(in: home.data)
+        let action = tab == .recommend ? "home" : "rank"
+        let params: [String: Any] = tab == .rank ? ["board": "ranklist_hot_sc", "offset": 0] : [:]
+        let result = await Lvguo.bg { Lvguo.call(action, params) }
+        var parsed = FeedExtractor.items(in: result.data)
         if parsed.isEmpty {
-            let rank = await Lvguo.bg { Lvguo.call("rank") }
-            parsed = FeedExtractor.items(in: rank.data)
-            if parsed.isEmpty {
-                diagText = Self.diag("home", home) + "\n" + Self.diag("rank", rank)
-            }
+            diagText = Self.diag(action, result)
         }
         items = parsed
     }

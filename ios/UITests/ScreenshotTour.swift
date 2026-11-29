@@ -51,7 +51,7 @@ final class ScreenshotTour: XCTestCase {
         let onScreen = frame.maxX > screen.minX && frame.minX < screen.maxX
             && frame.maxY > screen.minY && frame.minY < screen.maxY
         guard onScreen else {
-            XCTContext.runActivity(named: "元素不在屏幕内，跳过点击：\(target)") {}
+            XCTContext.runActivity(named: "元素不在屏幕内，跳过点击：\(target)") { _ in }
             return
         }
         target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()

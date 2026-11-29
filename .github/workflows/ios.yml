@@ -2,16 +2,38 @@ name: ios-build
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
   workflow_dispatch:
 
+# 同一分支连续推送时只跑最新的一次
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build-ipa:
+  build:
+    name: 构建 + 测试 + 截图走查
     runs-on: macos-15
+    env:
+      CARGO_TERM_COLOR: always
+      SHOTS: ${{ github.workspace }}/build/shots
     steps:
       - uses: actions/checkout@v4
 
-      - name: 编译 lvguo-core iOS arm64 静态库
+      - name: 环境
+        run: |
+          sw_vers
+          xcodebuild -version
+          rustc --version
+          cargo --version
+
+      - name: 缓存核心编译产物
+        uses: actions/cache@v4
+        with:
+          path: native/lvguo-core/target
+          key: core-v1-${{ runner.arch }}-${{ hashFiles('native/lvguo-core/**', 'scripts/build-core.sh') }}
+
+      - name: 编译 lvguo-core（真机 + 模拟器）
         run: ./scripts/build-core.sh
 
       - name: 安装 XcodeGen
@@ -20,15 +42,70 @@ jobs:
       - name: 生成 Xcode 工程
         run: xcodegen -s ios/project.yml
 
+      - name: 选一台可用的 iPhone 模拟器
+        id: sim
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          best = None
+          for runtime, devices in data["devices"].items():
+              if ".iOS" not in runtime:
+                  continue
+              version = [int(p) for p in runtime.rsplit("iOS-", 1)[-1].split("-") if p.isdigit()]
+              for device in devices:
+                  if device.get("isAvailable") and "iPhone" in device["name"]:
+                      if best is None or version > best[0]:
+                          best = (version, device["udid"], device["name"])
+          if best is None:
+              sys.exit("没有可用的 iPhone 模拟器")
+          print(best[1])
+          print(best[2], file=sys.stderr)
+          ')
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+
+      - name: 单元测试 + 界面走查截图
+        run: |
+          mkdir -p "$SHOTS"
+          set +e
+          xcodebuild -project ios/AiDrama.xcodeproj \
+            -scheme AiDrama \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath build/TestResults.xcresult \
+            test \
+            TEST_RUNNER_SHOTS_DIR="$SHOTS" \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/test.log \
+            | grep -E "error:|Test Case '|Test Suite '|Executed .* tests|TEST (SUCCEEDED|FAILED)|Testing failed"
+          echo "${PIPESTATUS[0]}" > build/test.rc
+          exit 0
+
+      - name: 编译错误摘要
+        if: always()
+        run: |
+          if grep -q "error:" build/test.log 2>/dev/null; then
+            grep -B2 -A8 "error:" build/test.log | head -240
+          fi
+
+      - name: 测试结论摘要
+        if: always()
+        run: |
+          grep -E "Test Case '.*' (passed|failed)|Executed .* tests" build/test.log | sort -u || true
+
       - name: Archive（未签名）
         run: |
+          set +e
           xcodebuild -project ios/AiDrama.xcodeproj \
             -scheme AiDrama \
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath build/AiDrama.xcarchive \
             archive \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" CODE_SIGN_ENTITLEMENTS=""
+            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" CODE_SIGN_ENTITLEMENTS="" 2>&1 | tee build/archive.log \
+            | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)"
+          status=${PIPESTATUS[0]}
+          grep -B2 -A8 "error:" build/archive.log | head -160
+          exit $status
 
       - name: 打包未签名 ipa
         run: |
@@ -36,8 +113,33 @@ jobs:
           cp -R "build/AiDrama.xcarchive/Products/Applications/AiDrama.app" build/Payload/
           cd build && zip -qry AiDrama-unsigned.ipa Payload
 
-      - name: 上传 ipa 产物
+      - name: 上传 ipa
         uses: actions/upload-artifact@v4
         with:
           name: AiDrama-unsigned-ipa
           path: build/AiDrama-unsigned.ipa
+          if-no-files-found: warn
+
+      - name: 上传截图与日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: |
+            build/shots
+            build/test.log
+            build/archive.log
+          if-no-files-found: warn
+
+      # 测试失败也不拦上面的归档和上传，到这里才判红，方便一次拿到全部现场
+      - name: 测试是否全绿
+        if: always()
+        run: |
+          if [ ! -f build/test.rc ]; then
+            echo "测试步骤没有留下退出码"; exit 1
+          fi
+          code=$(cat build/test.rc)
+          if [ "$code" != "0" ]; then
+            echo "测试未全绿，退出码 $code"; exit 1
+          fi
+          echo "测试全绿"

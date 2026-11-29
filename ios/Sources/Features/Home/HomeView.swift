@@ -160,6 +160,7 @@ final class HomeModel: ObservableObject {
     }
 }
 
+@MainActor
 struct HomeView: View {
     @EnvironmentObject var app: AppState
     @StateObject private var model: HomeModel

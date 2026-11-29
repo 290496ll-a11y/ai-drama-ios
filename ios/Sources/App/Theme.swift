@@ -95,7 +95,24 @@ extension View {
     }
 }
 
+extension Color {
+    /// "#RRGGBB" → 颜色，解析不了返回 nil
+    init?(hexString: String) {
+        var text = hexString.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.hasPrefix("#") { text.removeFirst() }
+        guard text.count == 6, let value = UInt32(text, radix: 16) else { return nil }
+        self.init(hex: value)
+    }
+}
+
 // MARK: - 按压反馈
+
+extension View {
+    /// 压在视频画面上的文字：深色投影，亮画面上也看得清
+    func captionShadow() -> some View {
+        shadow(color: .black.opacity(0.85), radius: 2, x: 0, y: 1)
+    }
+}
 
 struct PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {

@@ -49,8 +49,8 @@ enum CoverURL {
         case large = 720
     }
 
-    static func thumbnail(_ raw: String, preset: Preset = .small) -> URL? {
-        guard !raw.isEmpty else { return nil }
+    static func thumbnail(_ raw: String?, preset: Preset = .small) -> URL? {
+        guard let raw, !raw.isEmpty else { return nil }
         guard let marker = raw.range(of: "~tplv-") else { return URL(string: raw) }
         let head = raw[..<marker.lowerBound]
         let tail = raw[marker.lowerBound...]
@@ -110,7 +110,7 @@ final class ImageLoader: ObservableObject {
     private var currentKey = ""
 
     func load(_ urlString: String?, preset: CoverURL.Preset = .small, maxPixel: CGFloat = 900) {
-        guard let url = CoverURL.thumbnail(urlString ?? "", preset: preset) else {
+        guard let url = CoverURL.thumbnail(urlString, preset: preset) else {
             task?.cancel()
             image = nil
             failed = true

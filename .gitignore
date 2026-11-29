@@ -3,7 +3,8 @@ native/lvguo-core/target/
 
 # iOS 构建产物
 ios/AiDrama.xcodeproj/
-ios/LvguoCore/liblvguo_core.a
+ios/Info.plist
+ios/LvguoCore/*.a
 build/
 DerivedData/
 

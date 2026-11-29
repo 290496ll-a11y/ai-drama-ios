@@ -5,8 +5,12 @@ struct AiDramaApp: App {
     @StateObject private var app: AppState
 
     init() {
-        // -FixtureMode：不碰核心，用内置样本把界面跑起来（CI 截图自检用）
-        let fixture = ProcessInfo.processInfo.arguments.contains("-FixtureMode")
+        // -FixtureMode：不碰核心，用内置样本把界面跑起来（CI 截图自检用）。
+        // 被单元测试宿主加载时同样走样本，免得测试一启动就去初始化核心。
+        let process = ProcessInfo.processInfo
+        let fixture = process.arguments.contains("-FixtureMode")
+            || process.environment["XCTestConfigurationFilePath"] != nil
+            || process.environment["XCTestBundlePath"] != nil
         let core: CoreAPI = fixture ? FixtureCore() : LiveCore()
         _app = StateObject(wrappedValue: AppState(api: core))
     }

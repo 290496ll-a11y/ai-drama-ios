@@ -1,0 +1,215 @@
+import XCTest
+
+/// 界面走查：用内置样本把每个页面点一遍并截图。
+/// 截图写到环境变量 SHOTS_DIR 指定的宿主机目录（CI 传入），供人眼检查排版。
+final class ScreenshotTour: XCTestCase {
+    private var app: XCUIApplication!
+    private var shotDir: URL!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = true
+        app = XCUIApplication()
+        let directory = ProcessInfo.processInfo.environment["SHOTS_DIR"] ?? NSTemporaryDirectory()
+        shotDir = URL(fileURLWithPath: directory, isDirectory: true)
+        try? FileManager.default.createDirectory(at: shotDir, withIntermediateDirectories: true)
+    }
+
+    private func element(_ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    private var cards: XCUIQuery {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "card."))
+    }
+
+    private var firstCard: XCUIElement { cards.firstMatch }
+
+    private func settle(_ seconds: Double) {
+        Thread.sleep(forTimeInterval: seconds)
+    }
+
+    private func snap(_ name: String) {
+        let screenshot = XCUIScreen.main.screenshot()
+        try? screenshot.pngRepresentation?.write(to: shotDir.appendingPathComponent(name + ".png"))
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func tap(_ target: XCUIElement, timeout: TimeInterval = 12, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(target.waitForExistence(timeout: timeout), "找不到元素 \(target)", file: file, line: line)
+        guard target.exists else { return }
+        target.tap()
+    }
+
+    private func waitGone(_ identifier: String, timeout: TimeInterval) {
+        let target = element(identifier)
+        let start = Date()
+        while Date().timeIntervalSince(start) < timeout, target.exists {
+            settle(0.5)
+        }
+    }
+
+    private func tapTab(_ title: String) {
+        tap(app.tabBars.buttons[title])
+        settle(0.8)
+    }
+
+    // MARK: 样本模式走查
+
+    func testFixtureTour() throws {
+        app.launchArguments = ["-FixtureMode", "-UITest"]
+        app.launch()
+
+        // 首页
+        expectation(for: NSPredicate(format: "count >= %d", 6), evaluatedWith: cards)
+        waitForExpectations(timeout: 25)
+        settle(1.5)
+        snap("01-home")
+        app.swipeUp()
+        settle(1.0)
+        snap("02-home-feed")
+        app.swipeDown()
+        settle(0.6)
+
+        // 详情
+        tap(firstCard)
+        tap(element("screen.detail"), timeout: 8)
+        tap(element("button.play"), timeout: 12)
+        settle(1.2)
+        snap("03-detail")
+        app.swipeUp()
+        settle(0.8)
+        snap("04-detail-episodes")
+        app.swipeDown()
+        settle(0.6)
+
+        // 播放器
+        tap(element("button.play"))
+        tap(element("screen.player"), timeout: 8)
+        settle(4)
+        snap("05-player")
+        tap(element("button.playerSettings"))
+        settle(1.2)
+        snap("06-player-settings")
+        tap(element("chip.1.5×"))
+        settle(0.6)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        settle(1.0)
+
+        // 上下滑换集
+        app.swipeUp()
+        settle(0.5)
+        snap("07-player-swipe-next")
+        waitGone("view.playerLoading", timeout: 15)
+        settle(2)
+        snap("08-player-episode2")
+
+        // 退出播放器
+        if !element("button.closePlayer").exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            settle(0.8)
+        }
+        tap(element("button.closePlayer"), timeout: 5)
+        settle(0.8)
+        // 回到首页根，后面还要从首页进搜索
+        if app.navigationBars.buttons.count > 0 {
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            settle(0.8)
+        }
+
+        // 分类
+        tapTab("分类")
+        tap(element("screen.category"), timeout: 8)
+        settle(1.5)
+        snap("09-category")
+        tap(element("chip.逆袭"))
+        settle(2.0)
+        snap("10-category-filtered")
+
+        // 榜单
+        tapTab("榜单")
+        tap(element("screen.rank"), timeout: 8)
+        settle(1.5)
+        snap("11-rank")
+        tap(element("chip.热播"))
+        settle(1.5)
+        snap("12-rank-hot")
+
+        // 我的 / 设置 / 诊断
+        tapTab("我的")
+        tap(element("screen.library"), timeout: 8)
+        settle(1.0)
+        snap("13-library")
+        tap(element("chip.收藏"))
+        settle(0.6)
+        snap("14-library-favorites")
+        tap(element("button.account"))
+        settle(1.5)
+        snap("15-login")
+        tap(element("button.closeLogin"))
+        settle(0.6)
+        tap(element("button.settings"))
+        tap(element("screen.settings"), timeout: 8)
+        settle(1.0)
+        snap("16-settings")
+        app.swipeUp()
+        settle(0.8)
+        tap(element("button.diagnostics"))
+        settle(2.0)
+        snap("17-diagnostics")
+
+        // 搜索
+        tapTab("首页")
+        settle(0.8)
+        tap(element("button.search"))
+        tap(element("screen.search"), timeout: 8)
+        settle(1.5)
+        snap("18-search-start")
+        let field = app.textFields["field.search"]
+        if field.waitForExistence(timeout: 6) {
+            field.tap()
+            settle(1.0)
+            field.typeText("总裁")
+            settle(1.2)
+            snap("19-search-suggest")
+            if element("button.submitSearch").exists {
+                element("button.submitSearch").tap()
+            }
+            settle(2.0)
+            snap("20-search-results")
+        }
+    }
+
+    // MARK: 真实核心冒烟（不卡流程，只记录结果）
+
+    /// 启动后让应用自己跑一遍诊断并落盘，再把当时的界面拍下来。
+    /// 网络、地区、平台风控都可能让它失败，所以只记录不断言。
+    func testLiveSmoke() throws {
+        let report = shotDir.appendingPathComponent("diag.json")
+        app.launchArguments = ["-AutoDiagnose"]
+        app.launchEnvironment["DIAG_OUT"] = report.path
+        app.launch()
+
+        let deadline = Date().addingTimeInterval(180)
+        while Date() < deadline, !FileManager.default.fileExists(atPath: report.path) {
+            settle(2)
+        }
+        settle(1.0)
+        snap("live-01-home")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: report.path), "诊断报告没有落盘")
+
+        if firstCard.waitForExistence(timeout: 15) {
+            tap(firstCard)
+            tap(element("screen.detail"), timeout: 10)
+            settle(1.5)
+            snap("live-02-detail")
+            tap(element("button.play"))
+            tap(element("screen.player"), timeout: 8)
+            waitGone("view.playerLoading", timeout: 40)
+            settle(6)
+            snap("live-03-player")
+        }
+    }
+}

@@ -317,6 +317,11 @@ struct CatOption: Codable, Hashable, Identifiable {
     let id: String
     let label: String
 
+    init(id: String, label: String) {
+        self.id = id
+        self.label = label
+    }
+
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = c.lenientString(.id) ?? ""
@@ -335,6 +340,11 @@ struct CatGroup: Codable, Hashable, Identifiable {
         name = c.lenientString(.name) ?? ""
         items = c.lenientArray(.items, as: CatOption.self)
     }
+
+    init(name: String, items: [CatOption]) {
+        self.name = name
+        self.items = items
+    }
 }
 
 struct CatBoard: Codable, Hashable, Identifiable {
@@ -347,6 +357,12 @@ struct CatBoard: Codable, Hashable, Identifiable {
         id = c.lenientString(.id) ?? ""
         label = c.lenientString(.label) ?? ""
         groups = c.lenientArray(.groups, as: CatGroup.self)
+    }
+
+    init(id: String, label: String, groups: [CatGroup]) {
+        self.id = id
+        self.label = label
+        self.groups = groups
     }
 }
 

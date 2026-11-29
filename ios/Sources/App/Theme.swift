@@ -88,8 +88,10 @@ extension View {
         )
     }
 
-    func posterGrid(columns: Int, spacing: CGFloat = Metrics.cardSpacing) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: spacing), count: columns), spacing: 18)
+    func posterGrid<Content: View>(columns: Int, spacing: CGFloat = Metrics.cardSpacing,
+                                   @ViewBuilder content: () -> Content) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: spacing), count: columns),
+                  spacing: 18, content: content)
     }
 }
 
@@ -371,7 +373,8 @@ struct ToastView: View {
 
 struct SeriesCard: View {
     let series: Series
-    var width: CGFloat
+    /// 剧架里给定宽度；网格里传 nil 让卡片撑满列宽
+    var width: CGFloat? = nil
     var progress: Double? = nil
     var showsRank = false
     var subtitle: String? = nil
@@ -391,28 +394,36 @@ struct SeriesCard: View {
             }
         }
         .frame(width: width)
+        .frame(maxWidth: width == nil ? .infinity : nil)
     }
 
     private var poster: some View {
-        RemoteImage(urlString: series.cover)
-            .frame(width: width, height: width * Metrics.posterRatio)
-            .clipShape(RoundedRectangle(cornerRadius: Metrics.posterRadius, style: .continuous))
-            .overlay(alignment: .topLeading) {
-                if showsRank, series.rank > 0 { RankBadge(rank: series.rank) }
+        Group {
+            if let width {
+                RemoteImage(urlString: series.cover)
+                    .frame(width: width, height: width * Metrics.posterRatio)
+            } else {
+                RemoteImage(urlString: series.cover)
+                    .aspectRatio(1 / Metrics.posterRatio, contentMode: .fit)
             }
-            .overlay(alignment: .bottom) {
-                VStack(spacing: 0) {
-                    Text(badgeText)
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundColor(.white)
-                        .shadow(color: .black.opacity(0.9), radius: 2, x: 0, y: 1)
-                        .padding(.bottom, progress == nil ? 6 : 2)
-                    if let progress {
-                        ProgressLine(ratio: progress)
-                    }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: Metrics.posterRadius, style: .continuous))
+        .overlay(alignment: .topLeading) {
+            if showsRank, series.rank > 0 { RankBadge(rank: series.rank) }
+        }
+        .overlay(alignment: .bottom) {
+            VStack(spacing: 0) {
+                Text(badgeText)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(.white)
+                    .shadow(color: .black.opacity(0.9), radius: 2, x: 0, y: 1)
+                    .padding(.bottom, progress == nil ? 6 : 2)
+                if let progress {
+                    ProgressLine(ratio: progress)
                 }
             }
-            .shadow(color: .black.opacity(0.28), radius: 6, x: 3, y: 5)
+        }
+        .shadow(color: .black.opacity(0.28), radius: 6, x: 3, y: 5)
     }
 
     private var badgeText: String {

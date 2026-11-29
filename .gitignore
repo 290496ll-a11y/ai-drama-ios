@@ -1,0 +1,16 @@
+# Rust
+native/lvguo-core/target/
+
+# iOS 构建产物
+ios/AiDrama.xcodeproj/
+ios/LvguoCore/liblvguo_core.a
+build/
+DerivedData/
+
+# macOS 杂物
+.DS_Store
+*.xcuserdatad/
+xcuserdata/
+
+# 环境
+.env

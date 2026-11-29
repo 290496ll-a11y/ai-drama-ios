@@ -1,0 +1,43 @@
+name: ios-build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 编译 lvguo-core iOS arm64 静态库
+        run: ./scripts/build-core.sh
+
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
+
+      - name: 生成 Xcode 工程
+        run: xcodegen -s ios/project.yml
+
+      - name: Archive（未签名）
+        run: |
+          xcodebuild -project ios/AiDrama.xcodeproj \
+            -scheme AiDrama \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/AiDrama.xcarchive \
+            archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" CODE_SIGN_ENTITLEMENTS=""
+
+      - name: 打包未签名 ipa
+        run: |
+          mkdir -p build/Payload
+          cp -R "build/AiDrama.xcarchive/Products/Applications/AiDrama.app" build/Payload/
+          cd build && zip -qry AiDrama-unsigned.ipa Payload
+
+      - name: 上传 ipa 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: AiDrama-unsigned-ipa
+          path: build/AiDrama-unsigned.ipa

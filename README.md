@@ -4,6 +4,8 @@ SwiftUI 壳 + [lvguo-core](https://github.com/Amor5207/lvguo-core)（GPL-3.0）R
 界面的交互和视觉参照 [HGTV](https://github.com/pan8664716/HGTV) 手机端**自绘**——HGTV 闭源、只发布 APK，本仓库没有使用它的任何代码或素材，也没有沿用它的名字和图标。
 仅供个人学习研究，不对外分发。
 
+> 接手先读 [HANDOFF.md](./HANDOFF.md)：当前进度、卡点、下一步、不要重新摸索的事实。
+
 ## 功能
 
 - **首页**：继续观看、推荐榜 / 热播榜 / 新剧榜剧架、为你推荐（推荐 / 漫剧频道，滚到底自动翻页）

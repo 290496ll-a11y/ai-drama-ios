@@ -18,11 +18,10 @@ final class ScreenshotTour: XCTestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    private var cards: XCUIQuery {
-        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "card."))
+    /// 所有带 card. 前缀标识的卡片（不显式标注类型名，交给编译器推断）
+    private var firstCard: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "card.")).firstMatch
     }
-
-    private var firstCard: XCUIElement { cards.firstMatch }
 
     private func settle(_ seconds: Double) {
         Thread.sleep(forTimeInterval: seconds)
@@ -63,6 +62,7 @@ final class ScreenshotTour: XCTestCase {
         app.launch()
 
         // 首页
+        let cards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "card."))
         expectation(for: NSPredicate(format: "count >= %d", 6), evaluatedWith: cards)
         waitForExpectations(timeout: 25)
         settle(1.5)

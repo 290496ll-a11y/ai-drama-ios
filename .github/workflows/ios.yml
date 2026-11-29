@@ -27,12 +27,18 @@ jobs:
           rustc --version
           cargo --version
 
+      # 缓存键只算一次：编完之后 native/ 下会多出 target/，再算一遍哈希就对不上了
+      - name: 计算缓存键
+        id: cachekey
+        run: |
+          echo "key=core-v1-${{ runner.arch }}-${{ hashFiles('native/lvguo-core/src/**', 'native/lvguo-core/Cargo.toml', 'native/lvguo-core/Cargo.lock', 'scripts/build-core.sh') }}" >> "$GITHUB_OUTPUT"
+
       - name: 恢复核心编译缓存
         id: core-cache
         uses: actions/cache/restore@v4
         with:
           path: native/lvguo-core/target
-          key: core-v1-${{ runner.arch }}-${{ hashFiles('native/lvguo-core/**', 'scripts/build-core.sh') }}
+          key: ${{ steps.cachekey.outputs.key }}
 
       - name: 编译 lvguo-core（真机 + 模拟器）
         run: ./scripts/build-core.sh
@@ -43,7 +49,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: native/lvguo-core/target
-          key: core-v1-${{ runner.arch }}-${{ hashFiles('native/lvguo-core/**', 'scripts/build-core.sh') }}
+          key: ${{ steps.cachekey.outputs.key }}
 
       - name: 安装 XcodeGen
         run: brew install xcodegen

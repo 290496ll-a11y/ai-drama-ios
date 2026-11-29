@@ -81,22 +81,7 @@ struct DetailView: View {
 
     @ViewBuilder
     private var posterBackdrop: some View {
-        if let c = item.cover, let url = URL(string: c) {
-            AsyncImage(url: url) { phase in
-                if let img = phase.image {
-                    img.resizable().scaledToFill()
-                } else {
-                    backdropFallback
-                }
-            }
-        } else {
-            backdropFallback
-        }
-    }
-
-    private var backdropFallback: some View {
-        LinearGradient(colors: [.indigo.opacity(0.5), .purple.opacity(0.35)],
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
+        RemoteImage(urlString: item.cover, preset: .large)
     }
 
     private func load() async {

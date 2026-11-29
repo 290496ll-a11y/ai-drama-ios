@@ -66,27 +66,7 @@ struct CoverCard: View {
 
     @ViewBuilder
     private var poster: some View {
-        if let c = item.cover, let url = URL(string: c) {
-            AsyncImage(url: url) { phase in
-                if let img = phase.image {
-                    img.resizable().scaledToFill()
-                } else {
-                    placeholder
-                }
-            }
-        } else {
-            placeholder
-        }
-    }
-
-    private var placeholder: some View {
-        ZStack {
-            LinearGradient(colors: [.indigo.opacity(0.4), .purple.opacity(0.3)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-            Image(systemName: "film")
-                .font(.title2)
-                .foregroundColor(.white.opacity(0.3))
-        }
+        RemoteImage(urlString: item.cover)
     }
 }
 

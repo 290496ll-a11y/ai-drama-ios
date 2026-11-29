@@ -158,26 +158,6 @@ struct Detail: Codable, Hashable {
         relatedAlbumId = c.lenientString(.relatedAlbumId) ?? ""
     }
 
-    /// 全默认值构造器：解码失败时的兜底占位用
-    init(id: String = "", title: String = "", cover: String = "", intro: String = "",
-         count: Int = 0, rating: String = "", heat: String = "", tag: String = "",
-         plays: Int = 0, actors: [String] = [], episodes: [Episode] = [],
-         multiSeason: Bool = false, seasonIndex: Int = 0, relatedAlbumId: String = "") {
-        self.id = id
-        self.title = title
-        self.cover = cover
-        self.intro = intro
-        self.count = count
-        self.rating = rating
-        self.heat = heat
-        self.tag = tag
-        self.plays = plays
-        self.actors = actors
-        self.episodes = episodes
-        self.multiSeason = multiSeason
-        self.seasonIndex = seasonIndex
-        self.relatedAlbumId = relatedAlbumId
-    }
 }
 
 /// 通用分页：榜单 / 分类 / 推荐流都用它

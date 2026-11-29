@@ -125,9 +125,9 @@ final class AppState: ObservableObject {
     }
 
     /// 核心数据目录名，沿用旧版本的名字以保留已注册的设备身份
-    static let dataDirectoryName = "AiDrama"
-    /// 核心初始化超过这个时间就当失败，让用户能重试
-    private static let bootTimeoutNanos: UInt64 = 25_000_000_000
+    nonisolated static let dataDirectoryName = "AiDrama"
+    /// 启动页等这么久还没就绪，就把"重试"按钮亮出来
+    static let splashWatchdogSeconds: Double = 20
 
     @Published private(set) var boot: Boot = .idle
     @Published private(set) var coreInfo: CoreInfo?
@@ -154,7 +154,7 @@ final class AppState: ObservableObject {
 
     var isFixture: Bool { !api.isLive }
 
-    static func dataDirectory() -> URL {
+    nonisolated static func dataDirectory() -> URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         return base.appendingPathComponent(dataDirectoryName, isDirectory: true)
@@ -169,27 +169,13 @@ final class AppState: ObservableObject {
             return
         }
         boot = .booting
-        let path = Self.dataDirectory().path
-        let result: Result<CoreInfo, Error> = await withTaskGroup(of: Result<CoreInfo, Error>.self) { group in
-            group.addTask {
-                do { return .success(try await CoreBoot.boot(dataDir: path)) }
-                catch { return .failure(error) }
-            }
-            group.addTask {
-                do { try await Task.sleep(nanoseconds: AppState.bootTimeoutNanos) }
-                catch { return .failure(CancellationError()) }
-                return .failure(CoreError.callFailed("核心初始化超时，请检查网络后重试"))
-            }
-            let first = await group.next() ?? .failure(CoreError.callFailed("核心初始化失败"))
-            group.cancelAll()
-            return first
-        }
-        switch result {
-        case .success(let info):
+        do {
+            // 核心初始化只做本地工作（起运行时、起本机流媒体端口、后台预热首页），正常几十毫秒内返回
+            let info = try await CoreBoot.boot(dataDir: Self.dataDirectory().path)
             coreInfo = info
             boot = .ready
             prepareAudioSession()
-        case .failure(let error):
+        } catch {
             boot = .failed(error.localizedDescription)
         }
     }

@@ -56,7 +56,7 @@ enum CoverURL {
         let tail = raw[marker.lowerBound...]
         let query: String
         if let mark = tail.firstIndex(of: "?") {
-            query = tail[mark...]
+            query = String(tail[mark...])
         } else {
             query = ""
         }

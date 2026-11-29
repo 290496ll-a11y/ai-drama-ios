@@ -1,15 +1,18 @@
 import XCTest
 
 /// 界面走查：用内置样本把每个页面点一遍并截图。
-/// 截图写到环境变量 SHOTS_DIR 指定的宿主机目录（CI 传入），供人眼检查排版。
+/// 截图写到环境变量 SHOTS_DIR 指定的宿主机目录；没传就落到 /tmp/aidrama-shots（模拟器进程能直接写宿主机路径），
+/// CI 从那里收集。
 final class ScreenshotTour: XCTestCase {
+    private static let fallbackShotDirectory = "/tmp/aidrama-shots"
+
     private var app: XCUIApplication!
     private var shotDir: URL!
 
     override func setUpWithError() throws {
         continueAfterFailure = true
         app = XCUIApplication()
-        let directory = ProcessInfo.processInfo.environment["SHOTS_DIR"] ?? NSTemporaryDirectory()
+        let directory = ProcessInfo.processInfo.environment["SHOTS_DIR"] ?? Self.fallbackShotDirectory
         shotDir = URL(fileURLWithPath: directory, isDirectory: true)
         try? FileManager.default.createDirectory(at: shotDir, withIntermediateDirectories: true)
     }
@@ -39,6 +42,11 @@ final class ScreenshotTour: XCTestCase {
     private func tap(_ target: XCUIElement, timeout: TimeInterval = 12, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(target.waitForExistence(timeout: timeout), "找不到元素 \(target)", file: file, line: line)
         guard target.exists else { return }
+        // 页面转场动画没走完时元素已存在但点不到，等它真的可点再点
+        let start = Date()
+        while Date().timeIntervalSince(start) < 6, !target.isHittable {
+            settle(0.25)
+        }
         target.tap()
     }
 

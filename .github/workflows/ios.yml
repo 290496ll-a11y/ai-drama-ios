@@ -82,6 +82,8 @@ jobs:
       - name: 单元测试 + 界面走查截图
         run: |
           mkdir -p "$SHOTS"
+          # 测试进程跑在模拟器里，拿不到 runner 的环境变量时会落到这个固定目录
+          rm -rf /tmp/aidrama-shots
           set +e
           xcodebuild -project ios/AiDrama.xcodeproj \
             -scheme AiDrama \
@@ -93,6 +95,8 @@ jobs:
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/test.log \
             | grep -E "error:|Test Case '|Test Suite '|Executed .* tests|TEST (SUCCEEDED|FAILED)|Testing failed"
           echo "${PIPESTATUS[0]}" > build/test.rc
+          cp -R /tmp/aidrama-shots/. "$SHOTS"/ 2>/dev/null || true
+          ls -la "$SHOTS" || true
           exit 0
 
       - name: 编译错误摘要

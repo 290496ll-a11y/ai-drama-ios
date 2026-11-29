@@ -204,8 +204,10 @@ final class ModelDecodingTests: XCTestCase {
         _ = try await core.phoneVerify(sessionId: "fixture")
     }
 
-    func testFixtureCoreRejectsUnknownAction() {
-        XCTAssertThrowsError(try FixtureCore.fixture("no.such.action", [:]))
+    func testFixtureCoreRejectsUnknownAction() throws {
+        // 没覆盖的动作回一个失败的信封（和真实核心一致），缺样本文件才抛错
+        let raw = try FixtureCore.fixture("no.such.action", [:])
+        XCTAssertEqual(CoreCodec.error(of: raw), "样本未覆盖：no.such.action")
         XCTAssertThrowsError(try FixtureCore.fixtureRaw("does-not-exist"))
     }
 
@@ -224,7 +226,8 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertEqual(Format.plays(0), "")
         XCTAssertEqual(Format.plays(9999), "9999")
         XCTAssertEqual(Format.plays(10_000), "1万")
-        XCTAssertEqual(Format.plays(8_518_980), "851.9万")
+        // 851.898 万，过百之后取整显示
+        XCTAssertEqual(Format.plays(8_518_980), "852万")
         XCTAssertEqual(Format.plays(120_000_000), "1.2亿")
     }
 

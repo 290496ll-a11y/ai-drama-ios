@@ -45,3 +45,5 @@ App 本体（全部页面 + 自绘播放器）已写完，在 CI 上**编译通�
 ## 协作注意
 
 2026-11-29 晚上曾有两个会话同时往这个仓库写代码，互相把对方写到一半的文件提交了上去，还把编译不过的中间态推到了 `main`。**同一个工作目录，同一时间只让一个会话动这个仓库**；动手前先 `git log --oneline -5` 看看有没有别人刚提交的东西。
+
+远端还留着 `ui/b-screens`、`ui/c-screens` 两条分支（提交号 `602e8fe` / `b22170b`），是另一个会话派子代理在本机的两个独立工作树（`C:\Data\Zcodeidrama-ws-b`、`aidrama-ws-c`）里写的**另一套同名页面**（CategoryView / RankView / LibraryView / SearchView / SettingsView / DetailView / PlayerView）。它们和 `main` 上这套文件同名、实现不同，**不能直接合并**；`main` 这套是完整且编译通过的，以它为准。这两条分支没有删，确认不要了可以 `git push origin --delete ui/b-screens ui/c-screens`，再 `git worktree remove` 掉那两个目录。
